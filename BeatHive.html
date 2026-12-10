@@ -3,12 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="dark light">
     <title>BeatHive</title>
     <meta name="description" content="Build sketches rung by rung: a premise inbox feeding game ladders, sent to Courius as a script skeleton.">
     <meta name="theme-color" content="#08080a">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2308080a%22/><path d=%22M32 14v72M68 14v72%22 stroke=%22%23fd19c8%22 stroke-width=%228%22 stroke-linecap=%22round%22/><path d=%22M32 72h36M32 50h36M32 28h36%22 stroke=%22%23fae84f%22 stroke-width=%227%22 stroke-linecap=%22round%22/></svg>">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="shared-polish.css">
+    <script src="shared-theme.js"></script>
     <script src="shared-toast.js"></script>
     <script src="shared-courius.js"></script>
     <script src="beathive-core.js"></script>
@@ -184,6 +186,15 @@
         .source-badge[data-source="Synax"] { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
         .source-badge[data-source="ThisButThat"] { color: #a78bfa; border-color: #a78bfa66; }
         .premise-actions { display: flex; gap: 4px; align-items: center; }
+        .premise-step-select {
+            border: 1px solid var(--line);
+            background: var(--panel-2);
+            border-radius: 6px;
+            padding: 3px 6px;
+            font-size: 11px;
+            color: var(--muted);
+            max-width: 108px;
+        }
         .premise-actions .btn { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
         .empty {
             color: var(--faint);
@@ -374,7 +385,8 @@
             .rung { grid-template-columns: 26px minmax(0, 1fr); }
             .rung-num { width: 26px; height: 26px; }
             .rung-tools { grid-column: 2; margin-top: 0; }
-            .brand small, #restore-btn { display: none; }
+            .brand small { display: none; }
+            #restore-btn { padding: 6px 9px; font-size: 12px; }
             .ladder-name { font-size: 20px; }
             .topbar { padding: 12px 16px; }
         }
@@ -495,17 +507,28 @@
         } catch (_) {}
     }
 
-    function persistNow() {
+    function persistNow(force) {
         clearTimeout(saveTimer);
         saveTimer = null;
         try {
             const currentRev = parseInt(localStorage.getItem(REV_KEY) || '0', 10) || 0;
+            if (!force && currentRev > localRev) {
+                const remoteRaw = localStorage.getItem(STATE_KEY) || '';
+                const localRaw = JSON.stringify(state);
+                if (remoteRaw && remoteRaw !== localRaw) {
+                    saveSnapshot('save-conflict');
+                    notify('Another tab updated BeatHive; saved a local recovery snapshot', 'error');
+                    return false;
+                }
+            }
             const nextRev = Math.max(currentRev, localRev) + 1;
             localStorage.setItem(STATE_KEY, JSON.stringify(state));
             localStorage.setItem(REV_KEY, String(nextRev));
             localRev = nextRev;
+            return true;
         } catch (_) {
             notify('Could not save (storage may be full)', 'error');
+            return false;
         }
     }
 
@@ -650,6 +673,26 @@
         }
         const ladder = activeLadder();
         state.inbox.forEach((p) => {
+            let stepPicker = null;
+            if (ladder) {
+                stepPicker = el('select', {
+                    class: 'premise-step-select',
+                    'aria-label': 'Place premise onto a step',
+                    title: 'Place onto any step on "' + ladder.name + '"'
+                }, [
+                    el('option', { value: '', text: 'Place in…' }),
+                    el('option', { value: 'base', text: '1 · Base reality' }),
+                    el('option', { value: 'weird', text: '2 · Unusual thing' }),
+                    el('option', { value: 'game', text: '3 · The game' }),
+                    el('option', { value: 'rungs', text: '4 · + Rung' }),
+                    el('option', { value: 'button', text: '5 · Button' })
+                ]);
+                stepPicker.addEventListener('change', () => {
+                    const target = stepPicker.value;
+                    stepPicker.value = '';
+                    if (target) dropPremiseOnStep(p.id, target);
+                });
+            }
             const card = el('div', { class: 'premise', draggable: 'true', 'data-id': p.id }, [
                 el('div', { class: 'premise-text', text: p.text }),
                 p.detail ? el('div', { class: 'premise-detail', text: p.detail }) : null,
@@ -657,7 +700,7 @@
                     el('span', { class: 'source-badge', 'data-source': p.source, text: p.source }),
                     el('div', { class: 'premise-actions' }, [
                         el('button', { class: 'btn primary', type: 'button', title: 'Start a new ladder from this premise', onclick: () => startLadderFromPremise(p.id), text: 'Start ladder' }),
-                        ladder ? el('button', { class: 'btn', type: 'button', title: 'Add as a heightening rung on "' + ladder.name + '"', onclick: () => dropPremiseOnStep(p.id, 'rungs'), text: '+ Rung' }) : null,
+                        stepPicker,
                         el('button', {
                             class: 'icon-btn', type: 'button', 'aria-label': 'Delete premise', title: 'Delete',
                             onclick: () => { takePremise(p.id); commit('delete-premise'); }
@@ -717,7 +760,11 @@
 
     function rungSummary(ladder) {
         const stats = BH.ladderStats(ladder);
-        if (!stats.rungs) return 'No rungs yet.';
+        if (!stats.rungs) {
+            return ladder.rungs.length
+                ? 'Write the first heightening beat above. Ctrl+Enter adds the next rung.'
+                : 'No rungs yet.';
+        }
         return stats.toppers + ' of ' + stats.rungs + ' escalate. Ctrl+Enter in a rung adds the next one.';
     }
 
@@ -899,6 +946,7 @@
                 el('button', { class: 'btn primary', type: 'button', id: 'send-courius-btn', onclick: () => sendToCourius(modeSelect.value), text: 'Send to Courius' }),
                 modeSelect,
                 el('button', { class: 'btn', type: 'button', onclick: copyOutline, text: 'Copy outline' }),
+                el('button', { class: 'btn', type: 'button', onclick: copyCritiquePrompt, title: 'Copy ladder with the Dad Skeleton diagnostic critique prompt', text: 'Critique prompt' }),
                 el('span', { class: 'spacer' }),
                 el('button', { class: 'btn ghost', type: 'button', onclick: duplicateLadder, text: 'Duplicate' }),
                 el('button', { class: 'btn ghost danger', type: 'button', onclick: deleteLadder, text: 'Delete' })
@@ -935,6 +983,17 @@
         if (!navigator.clipboard || !navigator.clipboard.writeText) return notify('Clipboard unavailable', 'error');
         navigator.clipboard.writeText(BH.ladderToText(ladder))
             .then(() => notify('Outline copied', 'success'), () => notify('Copy failed', 'error'));
+    }
+
+    function copyCritiquePrompt() {
+        const ladder = activeLadder();
+        if (!ladder) return;
+        if (!navigator.clipboard || !navigator.clipboard.writeText) return notify('Clipboard unavailable', 'error');
+        const prompt = typeof BH.ladderToCritiquePrompt === 'function'
+            ? BH.ladderToCritiquePrompt(ladder)
+            : BH.ladderToText(ladder);
+        navigator.clipboard.writeText(prompt)
+            .then(() => notify('Critique prompt copied — paste into any LLM', 'success'), () => notify('Copy failed', 'error'));
     }
 
     function duplicateLadder() {
@@ -974,7 +1033,8 @@
             : BH.normalizeState(payload);
         saveSnapshot('pre-restore');
         state = next;
-        commit();
+        persistNow(true);
+        renderAll();
         notify('Snapshot restored', 'success');
     }
 
@@ -991,7 +1051,12 @@
 
     // ===== Theme =====
     function applyTheme(theme) {
-        document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark');
+        const mode = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', mode);
+        document.documentElement.setAttribute('data-wt-theme', mode);
+        if (window.WTTheme) window.WTTheme.setColorSchemeMeta(mode);
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.content = mode === 'light' ? '#f5f3ef' : '#08080a';
     }
     function toggleTheme() {
         const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
@@ -1026,9 +1091,14 @@
             if (e.key === REV_KEY) {
                 const incoming = parseInt(e.newValue || '0', 10) || 0;
                 if (incoming <= localRev) return;
+                const remote = BH.normalizeState(readJson(STATE_KEY, {}));
+                if (JSON.stringify(remote) !== JSON.stringify(state)) {
+                    saveSnapshot('remote-sync');
+                    state = remote;
+                    renderAll();
+                    notify('Synced from another tab; local snapshot saved', 'info');
+                }
                 localRev = incoming;
-                state = BH.normalizeState(readJson(STATE_KEY, {}));
-                renderAll();
             }
         });
         // Text boxes size to their content, which changes with the width.
@@ -1043,7 +1113,9 @@
 
     window.WTToolActions = {
         exportPrimary: () => sendToCourius('new'),
-        handoffPrimary: () => sendToCourius('new')
+        handoffPrimary: () => sendToCourius('new'),
+        critiquePrompt: copyCritiquePrompt,
+        toggleTheme: toggleTheme
     };
     window.BeatHiveDebug = {
         getState: () => JSON.parse(JSON.stringify(state)),

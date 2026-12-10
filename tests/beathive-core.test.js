@@ -89,3 +89,20 @@ test('queueHandoff keeps every handoff made before BeatHive opens', () => {
   const items = BH.handoffToInbox(JSON.parse(values.get('writingtools_beathive_handoff_v1')));
   assert.deepStrictEqual(items.map((i) => i.text), ['legacy single', 'x', 'b']);
 });
+
+test('ladderToCouriusHtml carries ladder notes as a Courius sticky note attribute', () => {
+  const html = BH.ladderToCouriusHtml({
+    base: 'Office',
+    game: 'Boss is a horse',
+    button: 'Horse wins Employee of the Month',
+    notes: 'Callback to "hay" joke & cast tall actor'
+  });
+  assert.ok(html.includes('data-note="Callback to &quot;hay&quot; joke &amp; cast tall actor"'));
+  assert.ok(html.includes('data-note-color="yellow"'));
+});
+
+test('ladderToCritiquePrompt includes Dad Skeleton sketch ladder criteria', () => {
+  const prompt = BH.ladderToCritiquePrompt({ name: 'Horse Boss', game: 'Nobody mentions he is a horse' });
+  assert.ok(prompt.includes('HORSE BOSS'));
+  assert.ok(prompt.includes('Heightening'));
+});

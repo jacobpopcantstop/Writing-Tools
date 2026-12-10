@@ -1,4 +1,4 @@
-const WT_CACHE_NAME = 'writingtools-static-v10';
+const WT_CACHE_NAME = 'writingtools-static-v11';
 const WT_CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const WT_CORE_ASSETS = [
   './BeatHive.html',
   './Courius.html',
   './TextToFDX.html',
+  './FeedbackForm.html',
+  './shared-theme.js',
   './shared-toast.js',
   './shared-courius.js',
   './beathive-core.js',
@@ -19,7 +21,6 @@ const WT_CORE_ASSETS = [
   './shared-commands.js',
   './shared-command-palette.js',
   './shared-pwa.js',
-  './shared-design.css',
   './shared-polish.css',
   './manifest.webmanifest',
   './icon-192.svg',
@@ -53,8 +54,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(WT_CACHE_NAME).then((cache) => cache.put(request, copy));
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(WT_CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
           return response;
         })
         .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
@@ -62,10 +65,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Stale-while-revalidate for same-origin JS/CSS/icons so updates propagate
+  // even without bumping WT_CACHE_NAME, while remaining instant offline.
   event.respondWith(
     caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request)
+      const networkFetch = fetch(request)
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone();
@@ -74,6 +78,7 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => cached);
+      return cached || networkFetch;
     })
   );
 });

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
   <title>Writing Tools Suite</title>
   <meta name="description" content="A focused suite of writing tools for ideation, structure, drafting, and output.">
   <meta name="theme-color" content="#0b0c10">
@@ -147,12 +148,12 @@
     .suite-ops-label,
     .suite-ops,
     footer {
-      animation: rise-in .55s cubic-bezier(.22, 1, .36, 1) backwards;
+      animation: rise-in .25s cubic-bezier(.22, 1, .36, 1) both;
     }
-    .sections > .section:nth-child(1) { animation-delay: .07s; }
-    .sections > .section:nth-child(2) { animation-delay: .14s; }
-    .sections > .section:nth-child(3) { animation-delay: .21s; }
-    .suite-ops-label, .suite-ops, footer { animation-delay: .28s; }
+    .sections > .section:nth-child(1) { animation-delay: .02s; }
+    .sections > .section:nth-child(2) { animation-delay: .05s; }
+    .sections > .section:nth-child(3) { animation-delay: .08s; }
+    .suite-ops-label, .suite-ops, footer { animation-delay: .1s; }
 
     .hero {
       position: relative;
@@ -750,6 +751,34 @@
       border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
     }
 
+    .vault-panel {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: color-mix(in srgb, var(--card) 95%, transparent);
+      padding: 16px;
+      margin-bottom: 18px;
+      display: grid;
+      gap: 10px;
+    }
+    .vault-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .vault-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .cards.single-row {
+      grid-template-columns: 1fr;
+    }
+    .cards.single-row .card {
+      border-right: none;
+      border-bottom: none;
+      min-height: 120px;
+    }
+
     footer {
       margin-top: 26px;
       text-align: center;
@@ -968,18 +997,48 @@
             <div>
               <div class="card-top"><div class="icon-shell"><i data-lucide="file-input" style="width:18px;height:18px"></i></div></div>
               <h2>Text to FDX</h2>
-              <p>Format rough text into screenplay blocks, then preview, export FDX, or send it to Courius.</p>
+              <p>Format rough text locally or via LLM into screenplay blocks, export FDX, or send to Courius.</p>
             </div>
             <span class="card-cta">Open Tool <i data-lucide="arrow-right" style="width:14px;height:14px"></i></span>
           </a>
+        </div>
+      </section>
 
-
+      <section class="section">
+        <div class="section-head"><div class="section-title">Workshop &amp; Feedback</div></div>
+        <div class="cards single-row">
+          <a class="card" href="FeedbackForm.html" target="_blank" rel="noopener">
+            <div>
+              <div class="card-top"><div class="icon-shell"><i data-lucide="clipboard-check" style="width:18px;height:18px"></i></div></div>
+              <h2>Sketch Feedback Form</h2>
+              <p>Structured premise, game, heightening, and button evaluation rubric for classes and writers' rooms. Autosaves drafts, archives reviews, and exports Markdown, Email, or PDF.</p>
+            </div>
+            <span class="card-cta">Open Tool <i data-lucide="arrow-right" style="width:14px;height:14px"></i></span>
+          </a>
         </div>
       </section>
     </main>
 
     <div class="suite-ops-label">Advanced Panels</div>
     <div class="suite-ops">
+      <section id="backup-vault" class="vault-panel is-collapsed" aria-label="Suite Backup Vault" data-collapsible-panel>
+        <div class="context-head" data-panel-toggle tabindex="0" role="button" aria-expanded="false">
+          <div class="panel-toggle">
+            <span class="panel-caret" aria-hidden="true">▾</span>
+            <h3>Backup &amp; Restore Vault</h3>
+          </div>
+          <span class="card-cta" id="vault-summary-badge" style="margin-top:0;">Local JSON backup</span>
+        </div>
+        <div class="panel-body">
+          <p class="vault-meta" id="vault-meta">All scripts, ladders, jots, twists, and feedback sheets live in your browser's local storage. Back them up to a single JSON file before clearing browser data or switching devices.</p>
+          <div class="vault-row">
+            <button type="button" class="ctx-btn primary" id="vault-export-btn">Download Backup (.json)</button>
+            <button type="button" class="ctx-btn" id="vault-folder-btn" hidden>Save to Local File...</button>
+            <button type="button" class="ctx-btn" id="vault-import-btn">Restore Backup (.json)</button>
+            <input type="file" id="vault-import-file" accept=".json,application/json" hidden>
+          </div>
+        </div>
+      </section>
       <section id="recent-sessions" class="recent-browser is-collapsed" aria-label="Recent Sessions" data-collapsible-panel>
         <div class="context-head" data-panel-toggle tabindex="0" role="button" aria-expanded="false">
           <div class="panel-toggle">
@@ -1048,22 +1107,14 @@
 
     <footer>Writing Tools Suite · Local Storage Powered</footer>
   </div>
-  <button id="cmdk-trigger" class="cmdk-trigger" type="button" aria-label="Open quick actions">
-    <i data-lucide="command" style="width:14px;height:14px;"></i> Actions
-  </button>
-  <div id="cmdk" class="cmdk" aria-hidden="true">
-    <div class="cmdk-panel" role="dialog" aria-modal="true" aria-label="Command Palette">
-      <input id="cmdk-input" class="cmdk-input" type="text" placeholder="Jump to a tool or run an action..." autocomplete="off" aria-label="Search tools and actions" />
-      <div id="cmdk-list" class="cmdk-list"></div>
-      <div class="cmdk-foot">Enter run · ↑↓ navigate · Esc close · Cmd/Ctrl+K toggle</div>
-    </div>
-  </div>
 
+  <script src="shared-theme.js"></script>
   <script src="shared-toast.js"></script>
   <script src="shared-pwa.js"></script>
   <script src="shared-tool-manifest.js"></script>
   <script src="shared-recent-sessions.js"></script>
   <script src="shared-commands.js"></script>
+  <script src="shared-command-palette.js"></script>
   <script>
     'use strict';
 
@@ -1110,20 +1161,22 @@
     }
 
     function applyTheme(theme) {
-      document.documentElement.setAttribute('data-wt-theme', theme);
+      const mode = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-wt-theme', mode);
+      if (window.WTTheme) window.WTTheme.setColorSchemeMeta(mode);
       const icon = document.getElementById('theme-icon');
       if (icon) {
-        icon.innerHTML = getThemeIconSvg(theme);
+        icon.innerHTML = getThemeIconSvg(mode);
         icon.classList.remove('icon-swap');
         void icon.offsetWidth;
         icon.classList.add('icon-swap');
       }
       const themeBtn = document.getElementById('theme-btn');
       if (themeBtn) {
-        themeBtn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+        themeBtn.setAttribute('aria-label', mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
       }
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.content = theme === 'dark' ? '#0b0c10' : '#f7f3ea';
+      if (metaTheme) metaTheme.content = mode === 'dark' ? '#0b0c10' : '#f7f3ea';
     }
 
     function toggleTheme() {
@@ -1380,164 +1433,143 @@
       renderRecoveryHealth();
     }
 
-    function initCommandPalette() {
-      const root = document.getElementById('cmdk');
-      const trigger = document.getElementById('cmdk-trigger');
-      const input = document.getElementById('cmdk-input');
-      const list = document.getElementById('cmdk-list');
-      if (!root || !input || !list) return;
-
-      function openWithContext(path) {
-        (window.__wtOpenToolWithContext || ((p) => window.open(p, '_blank', 'noopener')))(path);
-      }
-      const baseCommands = (window.WTCommands && typeof window.WTCommands.build === 'function')
-        ? window.WTCommands.build({
-            openTool: openWithContext,
-            saveContext: () => { if (typeof window.__wtSaveContext === 'function') window.__wtSaveContext(); },
-            clearContext: () => { if (typeof window.__wtClearContext === 'function') window.__wtClearContext(); },
-            toggleTheme: () => toggleTheme()
-          })
-        : [];
-
-      function getRecentCommands() {
-        const sessions = window.WTRecentSessions && typeof window.WTRecentSessions.list === 'function'
-          ? window.WTRecentSessions.list()
-          : [];
-        return sessions.map((session) => ({
-          id: session.id,
-          title: `Resume ${session.tool}`,
-          desc: session.meta,
-          keys: `recent ${String(session.tool || '').toLowerCase()} resume session`,
-          run: () => openWithContext(session.path)
-        }));
-      }
-
-      function buildCommands() {
-        const recent = window.WTRecentSessions && typeof window.WTRecentSessions.list === 'function'
-          ? window.WTRecentSessions.list()
-          : [];
-        const suiteCommands = [
-          {
-            id: 'index-recovery-hub',
-            title: 'Open Recovery Snapshots',
-            desc: 'Jump to snapshot counts and cleanup controls',
-            keys: 'recovery snapshots restore backups',
-            run: () => focusSectionById('recovery-grid')
-          },
-          {
-            id: 'index-export-health',
-            title: 'Open Export Reliability',
-            desc: 'Jump to local Gmail/email export telemetry',
-            keys: 'export reliability gmail email telemetry',
-            run: () => focusSectionById('export-health-list')
+    function collectSuiteStorage() {
+      const data = {};
+      let bytes = 0;
+      try {
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          if (!key) continue;
+          if (
+            key.startsWith('writingtools_') ||
+            key.startsWith('thisButThat') ||
+            key === 'courius_theme_v2'
+          ) {
+            const val = localStorage.getItem(key);
+            if (val != null) {
+              data[key] = val;
+              bytes += key.length + val.length;
+            }
           }
-        ];
-        if (recent[0]) {
-          suiteCommands.unshift({
-            id: 'resume-most-recent',
-            title: `Resume ${recent[0].tool}`,
-            desc: recent[0].meta,
-            keys: `resume recent latest ${String(recent[0].tool || '').toLowerCase()}`,
-            run: () => openWithContext(recent[0].path)
-          });
         }
-        return [...suiteCommands, ...getRecentCommands(), ...baseCommands];
-      }
-
-      let commands = buildCommands();
-      let filtered = commands.slice();
-      let activeIndex = 0;
-      let isOpen = false;
-
-      function render() {
-        if (!filtered.length) {
-          list.innerHTML = '<div class="cmdk-empty">No matching actions.</div>';
-          return;
-        }
-        list.innerHTML = filtered.map((cmd, idx) => `
-          <button type="button" class="cmdk-item ${idx === activeIndex ? 'active' : ''}" data-cmd-idx="${idx}">
-            <strong>${escapeHtml(cmd.title)}</strong>
-            <span>${escapeHtml(cmd.desc)}</span>
-          </button>
-        `).join('');
-      }
-
-      function setOpen(next) {
-        isOpen = !!next;
-        root.classList.toggle('open', isOpen);
-        root.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
-        if (isOpen) {
-          commands = buildCommands();
-          input.value = '';
-          filtered = commands.slice();
-          activeIndex = 0;
-          render();
-          setTimeout(() => input.focus(), 0);
-        }
-      }
-
-      function runActive() {
-        const cmd = filtered[activeIndex];
-        if (!cmd) return;
-        setOpen(false);
-        cmd.run();
-      }
-
-      function filterCommands(query) {
-        const q = query.trim().toLowerCase();
-        filtered = !q ? commands.slice() : commands.filter((cmd) => {
-          const hay = `${cmd.title} ${cmd.desc} ${cmd.keys}`.toLowerCase();
-          return hay.includes(q);
-        });
-        activeIndex = 0;
-        render();
-      }
-
-      document.addEventListener('keydown', (e) => {
-        const modK = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
-        if (modK) {
-          e.preventDefault();
-          setOpen(!isOpen);
-          return;
-        }
-        if (!isOpen) return;
-        if (e.key === 'Escape') { e.preventDefault(); setOpen(false); return; }
-        if (e.key === 'ArrowDown') { e.preventDefault(); activeIndex = Math.min(activeIndex + 1, filtered.length - 1); render(); return; }
-        if (e.key === 'ArrowUp') { e.preventDefault(); activeIndex = Math.max(activeIndex - 1, 0); render(); return; }
-        if (e.key === 'Enter') { e.preventDefault(); runActive(); }
-      });
-
-      input.addEventListener('input', () => filterCommands(input.value));
-      list.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-cmd-idx]');
-        if (!btn) return;
-        const idx = Number(btn.getAttribute('data-cmd-idx'));
-        if (!Number.isNaN(idx) && idx >= 0 && idx < filtered.length) {
-          activeIndex = idx;
-          runActive();
-        }
-      });
-      root.addEventListener('click', (e) => {
-        if (e.target === root) setOpen(false);
-      });
-      trigger?.addEventListener('click', () => setOpen(true));
+      } catch (_) {}
+      return { data, count: Object.keys(data).length, bytes };
     }
+
+    function renderBackupVault() {
+      const badge = document.getElementById('vault-summary-badge');
+      const info = collectSuiteStorage();
+      if (badge) {
+        const kb = Math.max(1, Math.round(info.bytes / 1024));
+        badge.textContent = info.count ? `${info.count} keys · ~${kb} KB` : 'Empty';
+      }
+    }
+
+    function buildBackupJson() {
+      const info = collectSuiteStorage();
+      return JSON.stringify({
+        suite: 'Dad Skeleton Writing Tools',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: info.data
+      }, null, 2);
+    }
+
+    function initBackupVault() {
+      const exportBtn = document.getElementById('vault-export-btn');
+      const folderBtn = document.getElementById('vault-folder-btn');
+      const importBtn = document.getElementById('vault-import-btn');
+      const fileInput = document.getElementById('vault-import-file');
+      const notify = (msg, type) => window.WTToast?.notify?.(msg, type || 'info');
+
+      if (folderBtn && typeof window.showSaveFilePicker === 'function') {
+        folderBtn.hidden = false;
+        folderBtn.addEventListener('click', async () => {
+          try {
+            const stamp = new Date().toISOString().slice(0, 10);
+            const handle = await window.showSaveFilePicker({
+              suggestedName: `writing-tools-backup-${stamp}.json`,
+              types: [{ description: 'JSON Backup', accept: { 'application/json': ['.json'] } }]
+            });
+            const writable = await handle.createWritable();
+            await writable.write(buildBackupJson());
+            await writable.close();
+            notify('Suite backup saved to file', 'success');
+          } catch (err) {
+            if (err && err.name !== 'AbortError') notify('Could not save backup file', 'error');
+          }
+        });
+      }
+
+      exportBtn?.addEventListener('click', () => {
+        const stamp = new Date().toISOString().slice(0, 10);
+        const blob = new Blob([buildBackupJson()], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `writing-tools-backup-${stamp}.json`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        notify('Downloaded suite backup', 'success');
+      });
+
+      importBtn?.addEventListener('click', () => fileInput?.click());
+      fileInput?.addEventListener('change', async () => {
+        const file = fileInput.files?.[0];
+        fileInput.value = '';
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          const entries = parsed && typeof parsed.data === 'object' && parsed.data ? parsed.data : null;
+          if (!entries) throw new Error('Invalid backup structure');
+          const keys = Object.keys(entries).filter((k) =>
+            k.startsWith('writingtools_') || k.startsWith('thisButThat') || k === 'courius_theme_v2'
+          );
+          if (!keys.length) throw new Error('No Writing Tools keys found in backup');
+          if (!confirm(`Restore ${keys.length} Writing Tools storage entries from this backup? Existing entries with matching keys will be overwritten.`)) return;
+          keys.forEach((k) => {
+            if (typeof entries[k] === 'string') localStorage.setItem(k, entries[k]);
+          });
+          applyTheme(getTheme());
+          renderBackupVault();
+          renderRecentSessions();
+          renderExportHealth();
+          renderRecoveryHealth();
+          notify(`Restored ${keys.length} entries from backup`, 'success');
+        } catch (err) {
+          notify(err?.message || 'Could not read that backup file', 'error');
+        }
+      });
+
+      renderBackupVault();
+    }
+
+    function openPanelFromHash() {
+      const hash = String(location.hash || '').replace(/^#/, '');
+      if (hash) focusSectionById(hash);
+    }
+
+    window.WTToolActions = {
+      toggleTheme: toggleTheme
+    };
 
     document.addEventListener('DOMContentLoaded', () => {
       applyTheme(getTheme());
       initCollapsiblePanels();
+      initBackupVault();
       initRecentBrowser();
       renderRecentSessions();
       initExportHealth();
       initRecoveryHealth();
-      initCommandPalette();
+      openPanelFromHash();
+      window.addEventListener('hashchange', openPanelFromHash);
       window.addEventListener('storage', (e) => {
         const key = String((e && e.key) || '');
         if (!key) return;
         if (
           key.indexOf('writingtools_') === 0 ||
-          key === 'thisButThatHistory'
+          key.indexOf('thisButThat') === 0
         ) {
+          renderBackupVault();
           renderRecentSessions();
           renderExportHealth();
           renderRecoveryHealth();

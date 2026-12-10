@@ -200,13 +200,21 @@
     });
   }
 
-  function actionLine(label, text) {
+  function escapeAttr(text) {
+    return escapeHtml(text).replace(/\n/g, '&#10;');
+  }
+
+  function actionLine(label, text, note) {
     var body = String(text || '').trim();
-    return '<div class="action">[' + escapeHtml(label) + '] ' + escapeHtml(body || '...').replace(/\n/g, '<br>') + '</div>';
+    var noteAttr = note && String(note).trim()
+      ? ' data-note="' + escapeAttr(String(note).trim()) + '" data-note-color="yellow"'
+      : '';
+    return '<div class="action"' + noteAttr + '>[' + escapeHtml(label) + '] ' + escapeHtml(body || '...').replace(/\n/g, '<br>') + '</div>';
   }
 
   // A Courius skeleton: a placeholder heading plus one bracketed action line
-  // per beat, ready to be overwritten with real scene text.
+  // per beat, ready to be overwritten with real scene text. Ladder notes
+  // ride along as a Courius margin sticky note on the button beat.
   function ladderToCouriusHtml(ladder) {
     var l = newLadder(ladder);
     var parts = ['<div class="scene-heading">INT. LOCATION - DAY</div>'];
@@ -217,7 +225,7 @@
     l.rungs.filter(function (r) { return r.text.trim(); }).forEach(function (r, i) {
       parts.push(actionLine('HEIGHTEN ' + (i + 1), r.text));
     });
-    parts.push(actionLine('BUTTON', l.button));
+    parts.push(actionLine('BUTTON', l.button, l.notes));
     return parts.join('');
   }
 
@@ -236,6 +244,23 @@
     return lines.join('\n');
   }
 
+  function ladderToCritiquePrompt(ladder) {
+    return [
+      'Give me candid, practical sketch-comedy diagnostic notes on this BeatHive game ladder.',
+      'Do NOT rewrite my jokes or write new dialogue for me. Diagnose structural weaknesses and ask sharp questions I can answer.',
+      '',
+      'Evaluate:',
+      '1. Base Reality: Is the normal world grounded, specific, and quick to understand?',
+      '2. First Unusual Thing & The Game: Is the comedic premise clear in one sentence ("if this is true, what else is true?") or are there two competing games?',
+      '3. Heightening: Does each rung genuinely top the previous one on the same game, or does it go sideways/repeat?',
+      '4. Button: Is the ending a decisive comedic out or biggest turn?',
+      '5. Top 3 action items before I move this into a first draft.',
+      '',
+      '--- GAME LADDER ---',
+      ladderToText(ladder)
+    ].join('\n');
+  }
+
   var api = {
     uid: uid,
     newLadder: newLadder,
@@ -249,6 +274,7 @@
     ladderHints: ladderHints,
     ladderToCouriusHtml: ladderToCouriusHtml,
     ladderToText: ladderToText,
+    ladderToCritiquePrompt: ladderToCritiquePrompt,
     MAX_RUNGS: MAX_RUNGS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
