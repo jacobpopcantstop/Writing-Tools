@@ -7,8 +7,8 @@
       label: 'Synax',
       path: 'Synax.html',
       category: 'Ideation',
-      commandDesc: 'Random word & concept generator',
-      commandKeys: 'idea concept synax',
+      commandDesc: 'Word & comedy collision generator',
+      commandKeys: 'idea concept synax comedy collision',
       snapshotKey: 'writingtools_synax_snapshots_v1'
     },
     {
@@ -16,8 +16,8 @@
       label: 'ThisButThat',
       path: 'ThisButThat.html',
       category: 'Ideation',
-      commandDesc: 'Twist trending topics: this, but that',
-      commandKeys: 'twist premise thisbutthat',
+      commandDesc: 'Twist trending or custom topics: this, but that',
+      commandKeys: 'twist premise thisbutthat wikipedia',
       snapshotKey: 'writingtools_thisbutthat_snapshots_v1'
     },
     {
@@ -26,7 +26,7 @@
       path: 'Joterie.html',
       category: 'Ideation',
       commandDesc: 'Timed brainstorm sprints',
-      commandKeys: 'joterie jot cards harvest',
+      commandKeys: 'joterie jot cards harvest sprint',
       snapshotKey: 'writingtools_joterie_snapshots_v1'
     },
     {
@@ -43,8 +43,8 @@
       label: 'Courius',
       path: 'Courius.html',
       category: 'Output',
-      commandDesc: 'Screenplay editor: dual dialogue, notes, FDX/RTF',
-      commandKeys: 'screenplay courius script',
+      commandDesc: 'Screenplay editor: dual dialogue, notes, FDX/RTF/Fountain',
+      commandKeys: 'screenplay courius script fdx fountain',
       snapshotKey: 'writingtools_courius_snapshots_v1'
     },
     {
@@ -52,8 +52,17 @@
       label: 'Text to FDX',
       path: 'TextToFDX.html',
       category: 'Output',
-      commandDesc: 'AI-assisted raw text to screenplay FDX',
-      commandKeys: 'fdx screenplay format ai import text',
+      commandDesc: 'Format raw text locally or via LLM into FDX',
+      commandKeys: 'fdx screenplay format ai import text parse',
+      snapshotKey: null
+    },
+    {
+      id: 'FeedbackForm',
+      label: 'Feedback Form',
+      path: 'FeedbackForm.html',
+      category: 'Output',
+      commandDesc: 'Sketch comedy draft rubric & table-read notes',
+      commandKeys: 'feedback rubric critique notes class instructor review',
       snapshotKey: null
     }
   ];
