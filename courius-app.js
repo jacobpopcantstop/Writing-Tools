@@ -1005,7 +1005,6 @@ const TOOL_LIST = [
   { id: 'Joterie', path: 'Joterie.html', label: 'Brainstorm', note: 'Timed jotting' },
   { id: 'Synax', path: 'Synax.html', label: 'Words', note: 'Word sparks' },
   { id: 'ThisButThat', path: 'ThisButThat.html', label: 'Twists', note: 'This, but that' },
-  { id: 'TextToFDX', path: 'TextToFDX.html', label: 'Text to script', note: 'Turn loose text into a script' },
   { id: 'FeedbackForm', path: 'FeedbackForm.html', label: 'Feedback', note: 'Notes on a draft' }
 ];
 const Tools = { active: 'BeatHive', frames: {} };

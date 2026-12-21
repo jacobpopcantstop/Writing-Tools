@@ -1,4 +1,4 @@
-const WT_CACHE_NAME = 'writingtools-static-v12';
+const WT_CACHE_NAME = 'writingtools-static-v13';
 const WT_CORE_ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,6 @@ const WT_CORE_ASSETS = [
   './Joterie.html',
   './BeatHive.html',
   './Courius.html',
-  './TextToFDX.html',
   './FeedbackForm.html',
   './shared-theme.js',
   './shared-toast.js',
@@ -23,7 +22,6 @@ const WT_CORE_ASSETS = [
   './courius-editor.js',
   './courius-app.js',
   './courius-pro.js',
-  './text-fdx-format.js',
   './shared-export.js',
   './shared-recent-sessions.js',
   './shared-tool-manifest.js',

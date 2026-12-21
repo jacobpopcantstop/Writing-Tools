@@ -48,15 +48,6 @@
       snapshotKey: 'writingtools_courius_snapshots_v1'
     },
     {
-      id: 'TextToFDX',
-      label: 'Text to FDX',
-      path: 'TextToFDX.html',
-      category: 'Output',
-      commandDesc: 'Format raw text locally or via LLM into FDX',
-      commandKeys: 'fdx screenplay format ai import text parse',
-      snapshotKey: null
-    },
-    {
       id: 'FeedbackForm',
       label: 'Feedback Form',
       path: 'FeedbackForm.html',

@@ -101,7 +101,8 @@ Prompt: get the tools to top quality (priority: Courius, then BeatHive/Synax/Jot
 - The page view now breaks pages where the PDF does. The browser's line breaks and the layout engine agree on every line of the test scripts.
 - PDF export no longer goes through the print dialog, though Print still works.
 - PDF scripts can be imported. Checked with files from Courius, Chromium's print, LibreOffice and a Final Draft-style layout, not yet with a PDF from Final Draft itself.
-- All six tools run inside Courius (`shared-embed.js`) and hand work over in place. They share its palette and type.
+- Text to FDX was removed: pasting or opening loose text in Courius does the same job with the same parser.
+- All five tools run inside Courius (`shared-embed.js`) and hand work over in place. They share its palette and type.
 - Tailwind, Lucide and Google Fonts are bundled. No page loads anything from a CDN.
 - ThisButThat falls back to a built-in topic list when Wikipedia is out of reach, instead of offering a topic called "API Error".
 - The hub leads with Courius and your scripts. Backups now include saved drafts (format version 2; version 1 files still restore).

@@ -24,7 +24,6 @@
           { id: 'open-joterie', title: 'Open Joterie', desc: 'Timed brainstorm sprints', keys: 'joterie jot cards harvest', run: function () { openTool('Joterie.html'); } },
           { id: 'open-beathive', title: 'Open BeatHive', desc: 'Premise inbox + sketch game ladders', keys: 'structure sketch game ladder premise inbox beathive', run: function () { openTool('BeatHive.html'); } },
           { id: 'open-courius', title: 'Open Courius', desc: 'Screenplay editor: dual dialogue, notes, FDX/RTF/Fountain', keys: 'screenplay courius', run: function () { openTool('Courius.html'); } },
-          { id: 'open-texttofdx', title: 'Open Text to FDX', desc: 'Format raw text locally or via LLM into FDX', keys: 'fdx screenplay format text', run: function () { openTool('TextToFDX.html'); } },
           { id: 'open-feedbackform', title: 'Open Feedback Form', desc: 'Sketch comedy draft rubric & notes', keys: 'feedback rubric critique class', run: function () { openTool('FeedbackForm.html'); } }
         ];
 

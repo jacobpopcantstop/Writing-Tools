@@ -36,7 +36,7 @@
   function categoryForTool(tool) {
     if (tool === 'Synax' || tool === 'ThisButThat' || tool === 'Joterie') return 'Ideation';
     if (tool === 'BeatHive') return 'Drafting';
-    if (tool === 'Courius' || tool === 'TextToFDX' || tool === 'FeedbackForm') return 'Output';
+    if (tool === 'Courius' || tool === 'FeedbackForm') return 'Output';
     return 'Other';
   }
 

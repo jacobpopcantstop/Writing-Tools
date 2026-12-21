@@ -39,7 +39,6 @@ run_pw() {
           joterie) code=j ;;
           beathive) code=b ;;
           courius) code=r ;;
-          texttofdx) code=x ;;
           feedbackform) code=f ;;
           *) code=z ;;
         esac
@@ -198,7 +197,6 @@ open_and_check wt-thisbutthat ThisButThat.html
 open_and_check wt-joterie Joterie.html
 open_and_check wt-beathive BeatHive.html
 open_and_check wt-courius Courius.html
-open_and_check wt-texttofdx TextToFDX.html
 open_and_check wt-feedbackform FeedbackForm.html
 
 echo "==> critical interactions"

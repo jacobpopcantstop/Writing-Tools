@@ -20,7 +20,7 @@ Courius, a screenplay editor that runs in the browser, with a set of idea tools 
 | Reports | Scenes, characters, locations and a production breakdown, with CSV export |
 | Table read | Reads the script aloud with a voice per character, and can leave your part silent |
 
-It opens PDF scripts, Final Draft (`.fdx`) and Fountain, saves the last two, writes RTF for Word, and makes its own PDF with the font embedded, including watermarks, highlighted parts and sides for one character.
+It opens PDF scripts, Final Draft (`.fdx`) and Fountain, saves the last two, formats plain script text you paste in, writes RTF for Word, and makes its own PDF with the font embedded, including watermarks, highlighted parts and sides for one character.
 
 **Ideas** holds the other tools. They can fill the window or sit beside the script, and what they make goes into the open script or a new one.
 
@@ -30,7 +30,6 @@ It opens PDF scripts, Final Draft (`.fdx`) and Fountain, saves the last two, wri
 | `Joterie.html` | Brainstorm | Timed jotting, then keep or toss |
 | `Synax.html` | Words | Word, character and situation sparks |
 | `ThisButThat.html` | Twists | Trending topics bent into premises |
-| `TextToFDX.html` | Text to script | Loose text to a formatted script |
 | `FeedbackForm.html` | Feedback | A sketch rubric to fill in and send |
 
 Each file also still opens on its own. `index.html` lists your scripts and recent work, and makes backups.
