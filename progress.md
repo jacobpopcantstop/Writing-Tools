@@ -94,3 +94,14 @@ Prompt: get the tools to top quality (priority: Courius, then BeatHive/Synax/Jot
 - Character names are compared without their extensions, so `BOB (CONT'D)` / `BOB (CONT’D)` / `BOB (V.O.)` from an imported FDX are one character (BOB) for autocomplete and speaker-pair ranking. The script text keeps the extension as written.
 - Typing `BOB (` in a character line suggests the standard extensions (CONT'D, V.O., O.S., O.C., PRE-LAP, ON PHONE, FILTERED).
 - Enter or Shift+Enter with text after the cursor splits the line there, keeping the element type (Final Draft behaviour), so a speech can be broken up for a parenthetical or an action beat without retyping. Enter at the end of a line keeps the usual next-element flow.
+
+## One app: Courius with Simple and Pro modes (December 2026)
+
+- **Courius** rebuilt from a single file into an app with Write, Board, Ideas and Reports workspaces, a Simple and a Pro mode, three themes and a phone layout. Scripts made in the old version load unchanged.
+- The page view now breaks pages where the PDF does. The browser's line breaks and the layout engine agree on every line of the test scripts.
+- PDF export no longer goes through the print dialog, though Print still works.
+- All six tools run inside Courius (`shared-embed.js`) and hand work over in place. They share its palette and type.
+- Tailwind, Lucide and Google Fonts are bundled. No page loads anything from a CDN.
+- ThisButThat falls back to a built-in topic list when Wikipedia is out of reach, instead of offering a topic called "API Error".
+- The hub leads with Courius and your scripts. Backups now include saved drafts (format version 2; version 1 files still restore).
+- The service worker takes pages, scripts and styles from the network first, so a deploy can never pair a new page with an old script.

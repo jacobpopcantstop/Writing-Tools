@@ -163,6 +163,7 @@ function setWorkspace(name, detail) {
   if (!isPro() && (ws === 'board' || ws === 'reports')) setMode('pro');
   document.body.dataset.workspace = ws;
   delete document.body.dataset.sheet;
+  if (ws !== 'write' && Read.on) stopRead();
   document.querySelectorAll('[data-ws]').forEach((b) => b.setAttribute('aria-current', b.dataset.ws === ws ? 'page' : 'false'));
   if (ws === 'ideas') openTool(detail || Tools.active || 'BeatHive');
   if (ws === 'board') renderBoard();
@@ -220,6 +221,7 @@ function refreshDocName() {
 }
 
 function loadEditor(html) {
+  if (Read.on) stopRead();
   EDITOR.textContent = '';
   EDITOR.appendChild(parseScriptHtml(html));
   if (!getFlatBlocks().length) EDITOR.appendChild(makeLine('scene-heading'));
@@ -1244,6 +1246,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === '?' && !typing) take(openHelp);
   if (e.key === 'Escape') {
     if (!$('find-bar').hidden) take(closeFind);
+    else if (Read.on) take(stopRead);
     else if (document.body.dataset.sheet) take(() => { delete document.body.dataset.sheet; applyPanels(); });
     else if (prefs.focus) take(() => setFocusMode(false));
   }

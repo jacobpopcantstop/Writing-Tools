@@ -450,6 +450,44 @@ run_eval_check wt-courius "Courius append adds to the open script; replace creat
 JS
 )"
 
+run_eval_check wt-courius "Courius lays out pages and builds a PDF" "$(cat <<'JS'
+(async () => {
+  const lines = ['INT. SMOKE LAB - DAY', ''];
+  for (let i = 0; i < 60; i += 1) lines.push('Beaker ' + i + ' bubbles.', '');
+  const doc = window.WTScreenplay.parseFountain(lines.join('\n'));
+  const pages = window.WTLayout.paginate(doc.elements, {});
+  if (pages.pages.length !== 3) throw new Error('Expected 3 pages, got ' + pages.pages.length);
+  const fonts = {};
+  for (const [key, file] of [['regular', 'Regular'], ['bold', 'Bold'], ['italic', 'Italic'], ['bolditalic', 'BoldItalic']]) {
+    const res = await fetch('fonts/CourierPrime-' + file + '.ttf');
+    if (!res.ok) throw new Error('Font missing: ' + file);
+    fonts[key] = new Uint8Array(await res.arrayBuffer());
+  }
+  const pdf = window.WTPdf.build(pages, {}, {}, fonts);
+  if (pdf.pages !== 3 || String.fromCharCode(...pdf.bytes.slice(0, 5)) !== '%PDF-') throw new Error('PDF was not built');
+  return true;
+})()
+JS
+)"
+
+run_eval_check wt-courius "Courius opens the other tools inside itself" "$(cat <<'JS'
+(async () => {
+  openSuitePath('Synax.html');
+  const frame = document.querySelector('#tool-frames iframe:not([hidden])');
+  if (!frame) throw new Error('Tool frame was not created');
+  for (let i = 0; i < 50 && !(frame.contentWindow.WTEmbed && frame.contentDocument.readyState === 'complete'); i += 1) {
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  if (!frame.contentWindow.WTEmbed || !frame.contentWindow.WTEmbed.active) throw new Error('Tool did not detect that it is embedded');
+  frame.contentWindow.open('BeatHive.html', '_blank');
+  await new Promise((done) => setTimeout(done, 200));
+  if (Tools.active !== 'BeatHive') throw new Error('Handoff did not switch tools in place');
+  setWorkspace('write');
+  return true;
+})()
+JS
+)"
+
 run_eval_check wt-courius "Courius parenthetical wrappers do not carry across type changes" "$(cat <<'JS'
 (() => {
   const block = Array.from(document.querySelectorAll('#page > div')).find((el) => !el.classList.contains('title-page-container'));

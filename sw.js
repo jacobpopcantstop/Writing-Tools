@@ -58,7 +58,8 @@ const WT_CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(WT_CACHE_NAME).then((cache) => cache.addAll(WT_CORE_ASSETS)).then(() => self.skipWaiting())
+    // "reload" skips the browser's HTTP cache, so an update never stores old files.
+    caches.open(WT_CACHE_NAME).then((cache) => cache.addAll(WT_CORE_ASSETS.map((url) => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 
@@ -76,38 +77,33 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  const save = (response) => {
+    if (response && response.status === 200 && response.type === 'basic') {
+      const copy = response.clone();
+      caches.open(WT_CACHE_NAME).then((cache) => cache.put(request, copy));
+    }
+    return response;
+  };
+
+  // Pages, scripts and styles come from the network first. They depend on each
+  // other, so a new page must never meet an old script. Offline uses the cache.
   const accept = request.headers.get('accept') || '';
   const isNavigation = request.mode === 'navigate' || accept.includes('text/html');
-
-  if (isNavigation) {
+  if (isNavigation || /\.(?:js|css)$/.test(url.pathname)) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(WT_CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
+      fetch(request).then(save).catch(() =>
+        // "?embed=1" and similar are the same page.
+        caches.match(request, { ignoreSearch: true }).then((cached) =>
+          cached || (isNavigation ? caches.match('./index.html') : Response.error())))
     );
     return;
   }
 
-  // Stale-while-revalidate for same-origin JS/CSS/icons so updates propagate
-  // even without bumping WT_CACHE_NAME, while remaining instant offline.
+  // Fonts and icons rarely change: cache first, refresh in the background.
   event.respondWith(
     caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(WT_CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
+      const network = fetch(request).then(save).catch(() => cached || Response.error());
+      return cached || network;
     })
   );
 });
