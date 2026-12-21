@@ -4,16 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
-  <title>Text to FDX</title>
-  <meta name="description" content="Turn raw screenplay text into editable FDX instantly locally or with any LLM.">
-  <meta name="theme-color" content="#0b0c10">
+  <title>Text to script</title>
+  <meta name="description" content="Turn loose script text into an editable, formatted screenplay.">
+  <meta name="theme-color" content="#0b0b0d">
   <link rel="icon" type="image/svg+xml" href="icon-192.svg">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="shared-fonts.css">
   <link rel="stylesheet" href="shared-polish.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@0.263.0"></script>
+  <script src="shared-icons.js"></script>
   <script src="shared-theme.js"></script>
   <script src="shared-toast.js"></script>
   <script src="shared-courius.js"></script>
@@ -22,43 +20,42 @@
   <script src="shared-pwa.js"></script>
   <script src="shared-tool-manifest.js"></script>
   <script src="shared-recent-sessions.js"></script>
+  <script src="shared-embed.js"></script>
   <script src="shared-commands.js"></script>
   <script src="shared-command-palette.js"></script>
   <style>
     :root {
-      --bg: #0b0c10;
-      --panel: #12161f;
-      --panel-2: #171d2a;
-      --text: #f2f3f5;
-      --muted: #a3adba;
-      --line: #262c39;
-      --accent: #ff6f61;
-      --accent-2: #f4d35e;
-      --danger: #ff8b8b;
-      --ok: #5ed690;
+      --bg: #0b0b0d;
+      --panel: #131316;
+      --panel-2: #1d1d22;
+      --text: #ededf1;
+      --muted: #9c9ca8;
+      --line: #2b2b32;
+      --accent: #fd19c8;
+      --accent-2: #fae84f;
+      --danger: #ff8080;
+      --ok: #4ade80;
     }
     [data-wt-theme="light"] {
-      --bg: #f7f3ea;
-      --panel: #fffdf8;
-      --panel-2: #efe7d6;
-      --text: #171717;
-      --muted: #575f66;
-      --line: #d4c8b2;
-      --accent: #d1495b;
-      --accent-2: #b88300;
-      --danger: #a43636;
-      --ok: #1d7a4c;
+      --bg: #fbfbfc;
+      --panel: #ffffff;
+      --panel-2: #f0f0f3;
+      --text: #17171b;
+      --muted: #5f5f6b;
+      --line: #dcdce2;
+      --accent: #ab0d86;
+      --accent-2: #8a6d00;
+      --danger: #b91c1c;
+      --ok: #15803d;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
       min-height: 100dvh;
-      font-family: "Space Grotesk", sans-serif;
+      font-family: "Inter", system-ui, sans-serif;
       color: var(--text);
-      background:
-        radial-gradient(60vw 35vh at 80% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent),
-        var(--bg);
+      background: var(--bg);
     }
     button, input, textarea, select { font: inherit; }
     .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 18px 48px; }
@@ -74,9 +71,7 @@
       align-items: center;
       gap: 10px;
       color: var(--muted);
-      font: 700 12px/1 "IBM Plex Mono", monospace;
-      letter-spacing: .11em;
-      text-transform: uppercase;
+      font: 600 12px/1 "Inter", system-ui, sans-serif;
       text-decoration: none;
     }
     .brand-dot {
@@ -101,56 +96,18 @@
       transition: transform .15s ease, border-color .15s ease, background .15s ease;
     }
     .icon-btn { width: 40px; padding: 0; }
-    .btn { padding: 10px 13px; font-weight: 700; }
-    .btn.primary {
-      border-color: var(--accent);
-      color: var(--accent);
-      background: color-mix(in srgb, var(--accent) 10%, var(--panel));
-    }
+    .btn { padding: 8px 13px; font-weight: 600; font-size: 14px; }
+    .btn svg, .icon-btn svg { width: 16px; height: 16px; }
+    .btn.primary { border-color: transparent; color: #000; background: #fd19c8; }
     .btn:hover, .icon-btn:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
     .btn:disabled { cursor: not-allowed; opacity: .55; transform: none; }
-    .hero {
-      border: 1px solid var(--line);
-      background: color-mix(in srgb, var(--panel) 92%, transparent);
-      border-radius: 12px;
-      padding: 22px;
-      margin-bottom: 16px;
-    }
-    .eyebrow {
-      margin-bottom: 10px;
-      color: var(--accent);
-      font: 700 11px/1 "IBM Plex Mono", monospace;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-    }
-    h1 { margin: 0 0 8px; font-size: clamp(32px, 5vw, 52px); line-height: 1; letter-spacing: 0; }
+    .hero { margin-bottom: 20px; }
+    h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.15; }
     .hero p { margin: 0; max-width: 72ch; color: var(--muted); }
-    .flow-steps {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 14px;
-    }
-    .flow-step {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 7px 12px;
-      color: var(--muted);
-      font-size: 13px;
-      background: color-mix(in srgb, var(--bg) 40%, var(--panel));
-    }
-    .flow-step b {
-      color: var(--accent);
-      font: 700 11px/1 "IBM Plex Mono", monospace;
-    }
     .grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 16px;
-      align-items: start;
     }
     .input-row {
       display: grid;
@@ -174,18 +131,14 @@
       align-items: center;
     }
     .panel-title {
-      font: 700 12px/1 "IBM Plex Mono", monospace;
-      letter-spacing: .11em;
+      font: 600 12px/1 "Inter", system-ui, sans-serif;
       color: var(--accent);
-      text-transform: uppercase;
     }
     .panel-body { padding: 14px; display: grid; gap: 12px; }
     .field { display: grid; gap: 6px; }
     label {
       color: var(--muted);
-      font: 700 11px/1 "IBM Plex Mono", monospace;
-      letter-spacing: .08em;
-      text-transform: uppercase;
+      font: 600 12px/1 "Inter", system-ui, sans-serif;
     }
     input[type="text"], textarea, select {
       width: 100%;
@@ -200,7 +153,7 @@
       min-height: 230px;
       resize: vertical;
       line-height: 1.45;
-      font-family: "IBM Plex Mono", monospace;
+      font-family: "Courier Prime", "Courier New", monospace;
       font-size: 13px;
     }
     textarea.compact { min-height: 150px; }
@@ -220,7 +173,7 @@
       border-radius: 6px;
       padding: 6px 12px;
       margin-right: 10px;
-      font: 700 12px "IBM Plex Mono", monospace;
+      font: 600 12px "Inter", system-ui, sans-serif;
       cursor: pointer;
     }
     input[type="file"]::file-selector-button:hover {
@@ -317,7 +270,7 @@
       border-radius: 999px;
       background: color-mix(in srgb, var(--accent) 16%, var(--panel));
       color: var(--accent);
-      font: 700 11px/1 "IBM Plex Mono", monospace;
+      font: 600 12px/1 "Inter", system-ui, sans-serif;
     }
     @media (max-width: 860px) {
       .input-row { grid-template-columns: 1fr; }
@@ -337,46 +290,40 @@
     </header>
 
     <section class="hero">
-      <div class="eyebrow">Output Utility</div>
-      <h1>Text to FDX</h1>
-      <p>No API keys, no server. Parse semi-formatted scripts instantly on-device, or copy the LLM prompt for rough prose drafts and paste the reply back to get an editable, exportable screenplay.</p>
-      <div class="flow-steps" aria-hidden="true">
-        <span class="flow-step"><b>1</b> Paste draft (instant parse or copy prompt)</span>
-        <span class="flow-step"><b>2</b> Paste LLM reply (for messy drafts)</span>
-        <span class="flow-step"><b>3</b> Review blocks, export FDX or send to Courius</span>
-      </div>
+      <h1>Text to script</h1>
+      <p>Paste a loose draft and get a formatted screenplay you can edit, download as Final Draft, or send to Courius. Everything runs on this device.</p>
     </section>
 
     <main class="grid">
       <div class="input-row">
         <section class="panel" aria-label="Source text and prompt">
           <div class="panel-head">
-            <div class="panel-title"><span class="step-badge">1</span> Draft &rarr; Parse or Prompt</div>
+            <div class="panel-title"><span class="step-badge">1</span> Paste your draft</div>
             <span id="char-count" class="status">0 chars</span>
           </div>
           <div class="panel-body">
             <div class="meta-grid">
               <div class="field">
-                <label for="title-input">Title Hint</label>
+                <label for="title-input">Title</label>
                 <input id="title-input" type="text" autocomplete="off" placeholder="Optional">
               </div>
               <div class="field">
-                <label for="author-input">Author Hint</label>
+                <label for="author-input">Author</label>
                 <input id="author-input" type="text" autocomplete="off" placeholder="Optional">
               </div>
             </div>
             <div class="field">
-              <label for="source-file">Upload Text / Fountain</label>
+              <label for="source-file">Or open a file</label>
               <input id="source-file" type="file" accept=".txt,.fountain,.md,text/plain">
             </div>
             <div class="field">
-              <label for="source-text">Unformatted Draft</label>
-              <textarea id="source-text" spellcheck="true" placeholder="Paste raw script text or Fountain draft here..."></textarea>
+              <label for="source-text">Draft</label>
+              <textarea id="source-text" spellcheck="true" placeholder="Paste script text, Fountain or notes"></textarea>
             </div>
             <div class="row">
-              <button id="local-parse-btn" class="btn primary" type="button"><i data-lucide="zap"></i> Quick Local Format</button>
-              <button id="copy-prompt-btn" class="btn" type="button"><i data-lucide="copy"></i> Copy LLM Prompt</button>
-              <button id="clear-btn" class="btn" type="button"><i data-lucide="trash-2"></i> Clear All</button>
+              <button id="local-parse-btn" class="btn primary" type="button"><i data-lucide="zap"></i> Format it</button>
+              <button id="copy-prompt-btn" class="btn" type="button"><i data-lucide="copy"></i> Copy AI prompt</button>
+              <button id="clear-btn" class="btn" type="button"><i data-lucide="trash-2"></i> Clear</button>
             </div>
             <div id="prompt-status" class="status" aria-live="polite"></div>
           </div>
@@ -384,16 +331,16 @@
 
         <section class="panel" aria-label="Paste the LLM reply">
           <div class="panel-head">
-            <div class="panel-title"><span class="step-badge">2</span> Paste LLM Reply (Optional)</div>
+            <div class="panel-title"><span class="step-badge">2</span> Messy draft? Use an AI reply</div>
           </div>
           <div class="panel-body">
-            <p class="hint">For rough prose or messy notes, run the copied prompt in ChatGPT, Gemini, or Claude. Paste the model's reply below &mdash; code fences and chatter are stripped automatically.</p>
+            <p class="hint">If the draft is prose or rough notes, copy the AI prompt, run it in any chatbot, and paste the whole reply here.</p>
             <div class="field">
-              <label for="llm-reply">LLM Reply (JSON)</label>
+              <label for="llm-reply">AI reply</label>
               <textarea id="llm-reply" class="compact" spellcheck="false" placeholder='{"title":"","author":"","notes":"","elements":[{"type":"scene-heading","text":"INT. ROOM - DAY"}]}'></textarea>
             </div>
             <div class="row">
-              <button id="import-json-btn" class="btn primary" type="button"><i data-lucide="wand-2"></i> Format Reply</button>
+              <button id="import-json-btn" class="btn primary" type="button"><i data-lucide="wand-2"></i> Format the reply</button>
             </div>
             <div id="status" class="status" aria-live="polite"></div>
           </div>
@@ -402,7 +349,7 @@
 
       <section class="panel" aria-label="Formatted preview">
         <div class="panel-head">
-          <div class="panel-title"><span class="step-badge">3</span> Preview &amp; Export</div>
+          <div class="panel-title"><span class="step-badge">3</span> Check and export</div>
           <span id="block-count" class="status">0 blocks</span>
         </div>
         <div class="panel-body">
@@ -419,14 +366,14 @@
           <div id="notes" class="notes"></div>
           <div id="preview-summary" class="summary-strip"></div>
           <div id="preview" class="script-preview">
-            <div class="preview-empty">Formatted blocks appear here after you paste an LLM reply in step 2.</div>
+            <div class="preview-empty">The formatted script appears here.</div>
           </div>
           <div class="preview-actions">
             <div class="row">
-              <button id="add-block-btn" class="btn" type="button"><i data-lucide="plus"></i> Add Block</button>
+              <button id="add-block-btn" class="btn" type="button"><i data-lucide="plus"></i> Add line</button>
               <button id="download-btn" class="btn primary" type="button" disabled><i data-lucide="download"></i> Download FDX</button>
               <button id="courius-btn" class="btn" type="button" disabled><i data-lucide="send"></i> Send to Courius</button>
-              <button id="critique-btn" class="btn" type="button" disabled><i data-lucide="message-square"></i> Copy Critique Prompt</button>
+              <button id="critique-btn" class="btn" type="button" disabled><i data-lucide="message-square"></i> Copy critique prompt</button>
             </div>
           </div>
         </div>
@@ -595,7 +542,7 @@
         row.querySelector('.block-remove').addEventListener('click', function () {
           row.remove();
           if (!preview.querySelector('.block')) {
-            preview.innerHTML = '<div class="preview-empty">Formatted blocks appear here after Quick Local Format or pasting an LLM reply.</div>';
+            preview.innerHTML = '<div class="preview-empty">The formatted script appears here.</div>';
           }
           syncDocFromPreview();
           iconRefresh();
@@ -631,7 +578,7 @@
         });
         saveDraft();
         setStatus(promptStatus, 'Parsed ' + currentDoc.elements.length + ' blocks locally. Review them in step 3.', 'ok');
-        notify('Formatted locally without an LLM.', 'success');
+        notify('Formatted.', 'success');
       }
 
       async function copyCritiquePrompt() {
@@ -640,7 +587,7 @@
         var prompt = window.WTScreenplay.buildCritiquePrompt(currentDoc);
         try {
           await navigator.clipboard.writeText(prompt);
-          notify('Critique prompt copied — paste into any LLM.', 'success');
+          notify('Critique prompt copied. Paste it into any chatbot.', 'success');
         } catch (_) {
           notify('Clipboard unavailable.', 'error');
         }
@@ -654,7 +601,7 @@
           }
           renderPreview(doc);
           setStatus(status, 'Formatted ' + currentDoc.elements.length + ' blocks. Review them, then export.', 'ok');
-          notify('LLM reply formatted.', 'success');
+          notify('Reply formatted.', 'success');
         } catch (error) {
           setStatus(status, error.message || 'Could not read that reply.', 'error');
           notify('Formatting failed.', 'error');
@@ -670,7 +617,7 @@
         var prompt = formatter.buildManualPrompt(validation.text, titleInput.value, authorInput.value);
         try {
           await navigator.clipboard.writeText(prompt);
-          setStatus(promptStatus, 'Prompt copied. Paste it into your LLM, then paste the reply in step 2.', 'ok');
+          setStatus(promptStatus, 'Prompt copied. Paste it into a chatbot, then paste the reply in step 2.', 'ok');
           notify('Prompt copied to clipboard.', 'success');
         } catch (_) {
           llmReply.value = prompt;
@@ -717,7 +664,7 @@
         previewTitle.value = '';
         previewAuthor.value = '';
         currentDoc = { title: '', author: '', notes: '', elements: [] };
-        preview.innerHTML = '<div class="preview-empty">Formatted blocks appear here after you paste an LLM reply in step 2.</div>';
+        preview.innerHTML = '<div class="preview-empty">The formatted script appears here.</div>';
         notes.style.display = 'none';
         notes.textContent = '';
         setStatus(status, '');
@@ -767,7 +714,7 @@
         document.documentElement.setAttribute('data-wt-theme', mode);
         if (window.WTTheme) window.WTTheme.setColorSchemeMeta(mode);
         var metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) metaTheme.content = mode === 'light' ? '#f7f3ea' : '#0b0c10';
+        if (metaTheme) metaTheme.content = mode === 'light' ? '#fbfbfc' : '#0b0b0d';
         themeBtn.innerHTML = '<i data-lucide="' + (mode === 'light' ? 'moon' : 'sun') + '"></i>';
         themeBtn.setAttribute('aria-label', mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
         iconRefresh();

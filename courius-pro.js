@@ -324,7 +324,7 @@ async function inspectDrafts(body) {
     (list.length ? '<ul class="drafts">' + list.map((d) => '<li data-id="' + d.id + '"><button type="button" class="row-main" data-d="compare"><strong>' + escapeHtml(d.name || 'Automatic copy') + '</strong><span>' + escapeHtml(ago(d.at)) + ' · ' + (d.pages || 1) + (d.pages > 1 ? ' pages' : ' page') + '</span></button>' +
       '<button type="button" class="icon-btn" data-d="delete" aria-label="Delete draft">' + icon('trash') + '</button></li>').join('') + '</ul>'
       : '<p class="muted">Saved drafts appear here. Courius also keeps an automatic copy every ten minutes while you write.</p>') +
-    '<p class="muted">Drafts live in this browser and are not in the hub’s backup file. Export anything you cannot lose.</p>';
+    '<p class="muted">Drafts live in this browser. The backup on the Writing Tools home page includes them.</p>';
   body.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', async () => {
     if (b.dataset.d === 'save') { saveDraft(); return; }
     const draft = list.find((d) => d.id === b.closest('li').dataset.id);

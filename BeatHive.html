@@ -6,9 +6,10 @@
     <meta name="color-scheme" content="dark light">
     <title>BeatHive</title>
     <meta name="description" content="Build sketches rung by rung: a premise inbox feeding game ladders, sent to Courius as a script skeleton.">
-    <meta name="theme-color" content="#08080a">
+    <meta name="theme-color" content="#0b0b0d">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2308080a%22/><path d=%22M32 14v72M68 14v72%22 stroke=%22%23fd19c8%22 stroke-width=%228%22 stroke-linecap=%22round%22/><path d=%22M32 72h36M32 50h36M32 28h36%22 stroke=%22%23fae84f%22 stroke-width=%227%22 stroke-linecap=%22round%22/></svg>">
     <link rel="manifest" href="manifest.webmanifest">
+    <link rel="stylesheet" href="shared-fonts.css">
     <link rel="stylesheet" href="shared-polish.css">
     <script src="shared-theme.js"></script>
     <script src="shared-toast.js"></script>
@@ -17,38 +18,39 @@
     <script src="shared-pwa.js"></script>
     <script src="shared-tool-manifest.js"></script>
     <script src="shared-recent-sessions.js"></script>
+    <script src="shared-embed.js"></script>
     <script src="shared-commands.js"></script>
     <script src="shared-command-palette.js"></script>
     <style>
         :root {
-            --bg: #08080a;
-            --panel: #111114;
-            --panel-2: #18181c;
-            --line: #26262c;
-            --text: #f4f4f5;
-            --muted: #a1a1aa;
-            --faint: #6b6b74;
+            --bg: #0b0b0d;
+            --panel: #131316;
+            --panel-2: #1d1d22;
+            --line: #2b2b32;
+            --text: #ededf1;
+            --muted: #9c9ca8;
+            --faint: #7c7c88;
             --pink: #fd19c8;
             --gold: #fae84f;
-            --danger: #f87171;
+            --danger: #ff8080;
             --ok: #4ade80;
-            --field: #0c0c0f;
-            --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            --field: #0f0f12;
+            --ui: "Inter", system-ui, sans-serif;
             --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
         }
         [data-theme="light"] {
-            --bg: #f5f3ef;
+            --bg: #fbfbfc;
             --panel: #ffffff;
-            --panel-2: #f0ede7;
-            --line: #ddd8cf;
-            --text: #16161a;
-            --muted: #55555e;
-            --faint: #8a8a94;
-            --pink: #c8119d;
-            --gold: #9a7d00;
-            --danger: #b42318;
+            --panel-2: #f0f0f3;
+            --line: #dcdce2;
+            --text: #17171b;
+            --muted: #5f5f6b;
+            --faint: #777783;
+            --pink: #ab0d86;
+            --gold: #8a6d00;
+            --danger: #b91c1c;
             --ok: #15803d;
-            --field: #fbfaf8;
+            --field: #ffffff;
         }
         * { box-sizing: border-box; }
         html, body { margin: 0; }
@@ -79,7 +81,7 @@
             backdrop-filter: blur(10px);
         }
         .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .brand h1 { margin: 0; font-size: 17px; letter-spacing: 0.02em; }
+        .brand h1 { margin: 0; font-size: 17px; }
         .brand small { color: var(--muted); font-size: 12px; white-space: nowrap; }
         .brand-mark {
             width: 26px; height: 26px; border-radius: 7px;
@@ -103,7 +105,7 @@
             transition: border-color .15s, background .15s;
         }
         .btn:hover { border-color: var(--faint); }
-        .btn.primary { background: var(--pink); border-color: var(--pink); color: #fff; }
+        .btn.primary { background: #fd19c8; border-color: #fd19c8; color: #000; }
         .btn.primary:hover { filter: brightness(1.08); }
         .btn.ghost { background: transparent; }
         .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
@@ -137,9 +139,7 @@
             overflow: auto;
         }
         .section-label {
-            font: 700 11px/1 var(--mono);
-            letter-spacing: .12em;
-            text-transform: uppercase;
+            font: 600 12px/1 var(--ui);
             color: var(--muted);
             display: flex;
             justify-content: space-between;
@@ -173,9 +173,7 @@
         .premise-detail { color: var(--muted); font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; }
         .premise-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 8px; gap: 6px; }
         .source-badge {
-            font: 700 10px/1 var(--mono);
-            letter-spacing: .08em;
-            text-transform: uppercase;
+            font: 600 12px/1 var(--ui);
             padding: 4px 7px;
             border-radius: 999px;
             border: 1px solid var(--line);
@@ -220,7 +218,7 @@
             align-items: center;
         }
         .tab .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .tab .tab-progress { color: var(--faint); font: 600 11px var(--mono); flex: none; }
+        .tab .tab-progress { color: var(--faint); font: 600 12px var(--ui); flex: none; }
         .tab.active { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink) inset; }
         .tab.new { border-style: dashed; color: var(--muted); background: transparent; }
         .tab.drop-ok { border-color: var(--gold); color: var(--gold); }
@@ -267,7 +265,7 @@
         .hints.done { border-left-color: var(--ok); }
         .hints ul { margin: 0; padding-left: 18px; color: var(--muted); }
         .hints span { color: var(--muted); }
-        .hints strong { display: block; font: 700 11px/1.6 var(--mono); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 2px; }
+        .hints strong { display: block; font: 600 12px/1.6 var(--ui); margin-bottom: 2px; }
 
         /* The ladder rail */
         .steps { position: relative; padding-left: 44px; }
@@ -287,7 +285,7 @@
             background: var(--bg);
             border: 2px solid var(--line);
             display: grid; place-items: center;
-            font: 700 12px var(--mono);
+            font: 600 12px var(--ui);
             color: var(--muted);
         }
         .step.filled .step-dot { border-color: var(--pink); color: var(--text); }
@@ -301,7 +299,7 @@
         }
         .step.game .card { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
         .card.drop-ok { border-color: var(--gold); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 35%, transparent); }
-        .card-label { font: 700 11px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+        .card-label { font: 600 12px/1.4 var(--ui); color: var(--muted); }
         .step.game .card-label { color: var(--gold); }
         .card-prompt { color: var(--faint); font-size: 13px; margin: 2px 0 6px; }
         .field {
@@ -330,7 +328,7 @@
             width: 30px; height: 30px; margin-top: 5px;
             border-radius: 8px;
             display: grid; place-items: center;
-            font: 700 12px var(--mono);
+            font: 600 12px var(--ui);
             color: #0b0b0d;
             background: color-mix(in srgb, #fae84f var(--heat, 0%), #fd19c8);
         }
@@ -340,7 +338,7 @@
             background: transparent;
             border-radius: 999px;
             padding: 3px 9px;
-            font: 700 11px var(--mono);
+            font: 600 12px var(--ui);
             color: var(--faint);
             white-space: nowrap;
         }
@@ -1056,7 +1054,7 @@
         document.documentElement.setAttribute('data-wt-theme', mode);
         if (window.WTTheme) window.WTTheme.setColorSchemeMeta(mode);
         const metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) metaTheme.content = mode === 'light' ? '#f5f3ef' : '#08080a';
+        if (metaTheme) metaTheme.content = mode === 'light' ? '#fbfbfc' : '#0b0b0d';
     }
     function toggleTheme() {
         const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';

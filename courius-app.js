@@ -151,6 +151,13 @@ function togglePanel(name, force) {
 }
 
 const WORKSPACES = ['write', 'board', 'ideas', 'reports'];
+// A hidden pane ignores scrollTop, so remember the request until it shows.
+let topWhenShown = false;
+function toTop() {
+  MAIN.scrollTop = 0;
+  topWhenShown = document.body.dataset.workspace !== 'write';
+}
+
 function setWorkspace(name, detail) {
   const ws = WORKSPACES.includes(name) ? name : 'write';
   if (!isPro() && (ws === 'board' || ws === 'reports')) setMode('pro');
@@ -161,6 +168,7 @@ function setWorkspace(name, detail) {
   if (ws === 'board') renderBoard();
   if (ws === 'reports') renderReports();
   applyPanels();
+  if (ws === 'write' && topWhenShown) toTop();
   if (ws === 'write') { scheduleLayout(); if (!isPhone()) EDITOR.focus({ preventScroll: true }); }
   const hash = ws === 'write' ? '' : '#' + ws + (ws === 'ideas' ? '/' + Tools.active.toLowerCase() : '');
   if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
@@ -246,7 +254,7 @@ function switchDoc(id, quiet) {
   claimActiveBuffer(getDocContent(id));
   removeDocContent(id);
   loadEditor(localStorage.getItem(STORAGE_KEY));
-  MAIN.scrollTop = 0;
+  toTop();
   if (document.body.dataset.workspace === 'board') renderBoard();
   if (document.body.dataset.workspace === 'reports') renderReports();
   if (!quiet && !isPhone()) goToBlock(getFlatBlocks().pop());
@@ -265,7 +273,7 @@ function addDoc(name, html, pro, auto) {
   claimActiveBuffer(html || '');
   loadEditor(html || '');
   setWorkspace('write');
-  MAIN.scrollTop = 0;
+  toTop();
   if (!isPhone()) goToBlock(getFlatBlocks()[0], 0);
   return id;
 }
@@ -1001,6 +1009,7 @@ function toolById(id) {
 function openTool(id) {
   const tool = toolById(id) || TOOL_LIST[0];
   Tools.active = tool.id;
+  safeSet('writingtools_theme', currentTheme() === 'dark' ? 'dark' : 'light');
   if (!Tools.frames[tool.id]) {
     const f = document.createElement('iframe');
     f.src = tool.path + '?embed=1';
@@ -1293,7 +1302,18 @@ if (window.visualViewport) {
   fit();
 }
 
+// Links from the hub: #new, #new/feature, #script/<id>, #simple, #pro, and
+// the workspaces, such as #board or #ideas/synax.
 function route() {
+  const go = location.hash.match(/^#(new|script|simple|pro)(?:\/([\w-]+))?$/i);
+  if (go) {
+    const what = go[1].toLowerCase();
+    if (what === 'simple' || what === 'pro') setMode(what);
+    if (what === 'script' && go[2] !== getActiveDocId() && getDocs().some((d) => d.id === go[2])) switchDoc(go[2]);
+    setWorkspace('write');
+    if (what === 'new') { if (FORMATS[go[2]]) newScript(go[2]); else openScripts(); }
+    return;
+  }
   const m = location.hash.match(/^#(write|board|ideas|reports)(?:\/([\w]+))?/i);
   setWorkspace(m ? m[1].toLowerCase() : 'write', m && m[2]);
 }

@@ -92,3 +92,22 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Inside Courius (see shared-embed.js) the app supplies the name, the way
+   home and the theme switch, so each tool drops its own. */
+[data-embed] a[href="index.html"],
+[data-embed] .brand,
+[data-embed] #theme-btn,
+[data-embed] #theme-toggle,
+[data-embed] [onclick="toggleTheme()"],
+[data-embed] .wtp-trigger { display: none !important; }
+[data-embed] .topbar { justify-content: flex-end; min-height: 0; padding-block: 8px; }
+[data-embed] .wrap > .topbar { display: none; }
+
+/* Courius's sepia theme, passed on to the tools inside it. */
+html[data-embed][data-sepia] {
+  --bg: #f5ecdc; --panel: #faf4e8; --panel-2: #ede2cd; --field: #fdf9f0; --line: #d9caaf;
+  --text: #2d2517; --muted: #6d5f47; --faint: #857759; --pink: #98105f; --accent: #98105f;
+  --bg-color: #f5ecdc; --text-color: #2d2517;
+}
+html[data-embed][data-sepia] body { background-color: #f5ecdc !important; }
