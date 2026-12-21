@@ -4,28 +4,32 @@
   if (window.WTCommandPaletteLoaded) return;
   window.WTCommandPaletteLoaded = true;
 
-  var TOOL_LABEL = (function () {
-    var path = (location.pathname || '').split('/').pop() || '';
-    return path.replace('.html', '') || 'tool';
-  })();
-
   function openTool(path) {
+    if (!path) return;
+    if (String(path).indexOf('index.html#') === 0 && /(?:^|\/)(?:index\.html)?$/.test(location.pathname || '')) {
+      var hash = String(path).slice(String(path).indexOf('#'));
+      location.hash = hash;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      return;
+    }
     window.open(path, '_blank', 'noopener');
   }
 
-  function saveContext() {
-    // no-op: context bus retired
-  }
-
-  function clearContext() {
-    // no-op: context bus retired
-  }
-
   function toggleTheme() {
+    var actions = window.WTToolActions && typeof window.WTToolActions === 'object' ? window.WTToolActions : null;
+    if (actions && typeof actions.toggleTheme === 'function') {
+      actions.toggleTheme();
+      return;
+    }
+    if (window.WTTheme && typeof window.WTTheme.toggle === 'function') {
+      window.WTTheme.toggle();
+      return;
+    }
     var htmlTheme = document.documentElement && document.documentElement.getAttribute('data-wt-theme');
     if (htmlTheme) {
       var nextTheme = htmlTheme === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-wt-theme', nextTheme);
+      document.documentElement.classList.toggle('dark', nextTheme === 'dark');
       try { localStorage.setItem('writingtools_theme', nextTheme); } catch (_) {}
       return;
     }
@@ -33,10 +37,19 @@
     if (rootTheme) {
       var nextRootTheme = rootTheme === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', nextRootTheme);
+      document.documentElement.classList.toggle('dark', nextRootTheme === 'dark');
       try { localStorage.setItem('writingtools_theme', nextRootTheme); } catch (_) {}
       return;
     }
-    if (document.body) document.body.classList.toggle('day-mode');
+    if (document.documentElement && document.documentElement.classList.contains('dark')) {
+      document.documentElement.classList.remove('dark');
+      try { localStorage.setItem('writingtools_theme', 'light'); } catch (_) {}
+      return;
+    }
+    if (document.body) {
+      document.body.classList.remove('sepia-mode');
+      document.body.classList.toggle('day-mode');
+    }
     try {
       var saved = localStorage.getItem('writingtools_theme') || 'dark';
       localStorage.setItem('writingtools_theme', saved === 'dark' ? 'light' : 'dark');
@@ -50,9 +63,9 @@
     return sessions.map(function (session) {
       return {
         id: session.id,
-        title: 'Resume ' + session.tool,
+        title: 'Resume ' + session.tool + (session.title && session.title !== session.tool ? ' · ' + session.title : ''),
         desc: session.meta,
-        keys: 'recent ' + String(session.tool || '').toLowerCase() + ' resume session',
+        keys: 'recent ' + String(session.tool || '').toLowerCase() + ' ' + String(session.title || '').toLowerCase() + ' resume session',
         run: function () { openTool(session.path); }
       };
     });
@@ -72,16 +85,25 @@
     if (window.WTCommands && typeof window.WTCommands.build === 'function') {
       list = window.WTCommands.build({
         openTool: openTool,
-        saveContext: saveContext,
-        clearContext: clearContext,
         toggleTheme: toggleTheme
       });
     } else {
       list = [
-        { id: 'open-courius', title: 'Open Courius', desc: 'Screenplay editing and output', keys: 'screenplay courius', run: function () { openTool('Courius.html'); } }
+        { id: 'open-home', title: 'Open Suite Home', desc: 'Return to the Writing Tools hub', keys: 'home hub index', run: function () { openTool('index.html'); } },
+        { id: 'open-courius', title: 'Open Courius', desc: 'Screenplay editing and output', keys: 'screenplay courius', run: function () { openTool('Courius.html'); } },
+        { id: 'toggle-theme', title: 'Toggle Theme', desc: 'Switch between light and dark', keys: 'theme color mode', run: toggleTheme }
       ];
     }
     var actions = window.WTToolActions && typeof window.WTToolActions === 'object' ? window.WTToolActions : null;
+    if (actions && typeof actions.critiquePrompt === 'function') {
+      list.unshift({
+        id: 'critique-current',
+        title: 'Copy Sketch Critique Prompt',
+        desc: 'Copy this draft with the Dad Skeleton diagnostic rubric',
+        keys: 'critique feedback prompt llm review',
+        run: function () { actions.critiquePrompt(); }
+      });
+    }
     if (actions && typeof actions.exportPrimary === 'function') {
       list.unshift({
         id: 'export-current',
@@ -103,8 +125,6 @@
     return list;
   }
 
-  // Detect whether the host tool is currently on a light surface, regardless
-  // of which theme mechanism it uses, by sampling the effective background.
   function isLightSurface() {
     if (!document.body) return false;
     var nodes = [document.body, document.documentElement];
@@ -123,15 +143,14 @@
     var EASE = 'cubic-bezier(.22,1,.36,1)';
     var style = document.createElement('style');
     style.textContent = [
-      '.wtp-trigger{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:1600;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(18,20,26,.82);color:#f3f5f8;padding:9px 12px 9px 14px;font:600 11px/1.1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase;display:inline-flex;align-items:center;gap:8px;cursor:pointer;-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3);box-shadow:0 4px 16px rgba(0,0,0,.28);transition:transform 180ms ' + EASE + ',box-shadow 180ms ' + EASE + ',border-color 180ms ' + EASE + ',opacity 180ms ' + EASE + ';opacity:.82;}',
+      '.wtp-trigger{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:1600;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(18,20,26,.82);color:#f3f5f8;padding:8px 11px 8px 13px;font:600 11px/1.1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase;display:inline-flex;align-items:center;gap:8px;cursor:pointer;-webkit-backdrop-filter:blur(10px) saturate(1.3);backdrop-filter:blur(10px) saturate(1.3);box-shadow:0 4px 16px rgba(0,0,0,.28);transition:transform 180ms ' + EASE + ',box-shadow 180ms ' + EASE + ',border-color 180ms ' + EASE + ',opacity 180ms ' + EASE + ';opacity:.78;}',
       '.wtp-trigger:hover{opacity:1;transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.34);border-color:rgba(253,25,200,.5);}',
       '.wtp-trigger:active{transform:translateY(0);}',
       '.wtp-trigger kbd{font:700 10px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.04em;padding:3px 5px;border-radius:5px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);text-transform:none;}',
-      '.wtp-light .wtp-trigger,.wtp-trigger.wtp-light{background:rgba(255,255,255,.85);color:#1c1c21;border-color:rgba(0,0,0,.14);box-shadow:0 4px 16px rgba(0,0,0,.12);}',
+      '.wtp-light .wtp-trigger,.wtp-trigger.wtp-light{background:rgba(255,255,255,.88);color:#1c1c21;border-color:rgba(0,0,0,.14);box-shadow:0 4px 16px rgba(0,0,0,.12);}',
       '.wtp-trigger.wtp-light kbd{border-color:rgba(0,0,0,.18);background:rgba(0,0,0,.05);}',
       '.wtp-trigger.wtp-light:hover{border-color:rgba(201,20,159,.55);box-shadow:0 8px 24px rgba(0,0,0,.16);}',
-      // The launcher is a keyboard (Ctrl+K) feature; on phones it only covers content.
-      '@media (max-width:760px){.wtp-trigger{display:none !important;}}',
+      '@media (max-width:860px){.wtp-trigger{display:none !important;}}',
       '.wtp-overlay{position:fixed;inset:0;background:rgba(8,8,12,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);z-index:1700;display:none;align-items:flex-start;justify-content:center;padding:10vh 14px 20px;}',
       '.wtp-overlay.open{display:flex;animation:wtpFade 160ms ' + EASE + ';}',
       '.wtp-panel{width:min(640px,100%);background:rgba(19,21,28,.97);color:#f3f5f8;border:1px solid rgba(255,255,255,.12);border-radius:16px;overflow:hidden;box-shadow:0 32px 90px rgba(0,0,0,.5),0 8px 28px rgba(0,0,0,.35);}',
@@ -200,8 +219,6 @@
     document.body.appendChild(trigger);
     document.body.appendChild(overlay);
 
-    // Keep palette chrome in sync with the host tool's current theme,
-    // whichever theming mechanism the tool uses.
     function syncTheme() {
       var light = isLightSurface();
       overlay.classList.toggle('wtp-light', light);
@@ -249,6 +266,7 @@
       isOpen = !!next;
       overlay.classList.toggle('open', isOpen);
       if (isOpen) {
+        syncTheme();
         commands = getRecentCommands().concat(buildBaseCommands());
         input.value = '';
         filtered = commands.slice();
@@ -293,6 +311,7 @@
       if (e.target === overlay) setOpen(false);
     });
     trigger.addEventListener('click', function () { setOpen(true); });
+    window.WTCommandPalette = { open: function () { setOpen(true); }, close: function () { setOpen(false); } };
   }
 
   if (document.readyState === 'loading') {

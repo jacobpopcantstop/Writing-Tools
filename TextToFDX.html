@@ -3,20 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
   <title>Text to FDX</title>
-  <meta name="description" content="Turn raw screenplay text into editable FDX with any LLM: copy a prompt, paste the reply back, export.">
+  <meta name="description" content="Turn raw screenplay text into editable FDX instantly locally or with any LLM.">
   <meta name="theme-color" content="#0b0c10">
   <link rel="icon" type="image/svg+xml" href="icon-192.svg">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="shared-polish.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@0.263.0"></script>
+  <script src="shared-theme.js"></script>
   <script src="shared-toast.js"></script>
   <script src="shared-courius.js"></script>
   <script src="courius-format.js"></script>
   <script src="text-fdx-format.js"></script>
   <script src="shared-pwa.js"></script>
+  <script src="shared-tool-manifest.js"></script>
+  <script src="shared-recent-sessions.js"></script>
+  <script src="shared-commands.js"></script>
   <script src="shared-command-palette.js"></script>
   <style>
     :root {
@@ -142,11 +148,16 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
+      grid-template-columns: 1fr;
       gap: 16px;
       align-items: start;
     }
-    .col { display: grid; gap: 16px; }
+    .input-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
     .panel {
       border: 1px solid var(--line);
       border-radius: 12px;
@@ -197,7 +208,24 @@
       border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
       box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
     }
-    input[type="file"] { color: var(--muted); max-width: 100%; }
+    input[type="file"] {
+      color: var(--muted);
+      max-width: 100%;
+      font-size: 13px;
+    }
+    input[type="file"]::file-selector-button {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 12px;
+      margin-right: 10px;
+      font: 700 12px "IBM Plex Mono", monospace;
+      cursor: pointer;
+    }
+    input[type="file"]::file-selector-button:hover {
+      border-color: var(--accent);
+    }
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .status {
       min-height: 20px;
@@ -236,10 +264,15 @@
       font-size: 13px;
       padding: 8px;
     }
-    .block-remove {
-      width: 36px;
-      height: 36px;
-      align-self: start;
+    .block-tools {
+      display: flex;
+      gap: 4px;
+      align-items: flex-start;
+    }
+    .block-remove, .block-move {
+      width: 34px;
+      height: 34px;
+      min-height: 34px;
     }
     .preview-actions {
       position: sticky;
@@ -287,9 +320,9 @@
       font: 700 11px/1 "IBM Plex Mono", monospace;
     }
     @media (max-width: 860px) {
-      .grid { grid-template-columns: 1fr; }
+      .input-row { grid-template-columns: 1fr; }
       .block { grid-template-columns: 1fr; }
-      .block-remove { width: 100%; }
+      .block-tools { justify-content: flex-end; }
       .meta-grid { grid-template-columns: 1fr; }
     }
   </style>
@@ -306,19 +339,19 @@
     <section class="hero">
       <div class="eyebrow">Output Utility</div>
       <h1>Text to FDX</h1>
-      <p>No API keys, no server. Paste your rough draft, copy the generated prompt into ChatGPT, Gemini, or Claude, then paste the model's reply back here to get an editable, exportable screenplay.</p>
+      <p>No API keys, no server. Parse semi-formatted scripts instantly on-device, or copy the LLM prompt for rough prose drafts and paste the reply back to get an editable, exportable screenplay.</p>
       <div class="flow-steps" aria-hidden="true">
-        <span class="flow-step"><b>1</b> Paste draft, copy prompt</span>
-        <span class="flow-step"><b>2</b> Run prompt in any LLM</span>
-        <span class="flow-step"><b>3</b> Paste reply, review, export</span>
+        <span class="flow-step"><b>1</b> Paste draft (instant parse or copy prompt)</span>
+        <span class="flow-step"><b>2</b> Paste LLM reply (for messy drafts)</span>
+        <span class="flow-step"><b>3</b> Review blocks, export FDX or send to Courius</span>
       </div>
     </section>
 
     <main class="grid">
-      <div class="col">
+      <div class="input-row">
         <section class="panel" aria-label="Source text and prompt">
           <div class="panel-head">
-            <div class="panel-title"><span class="step-badge">1</span> Draft &rarr; Prompt</div>
+            <div class="panel-title"><span class="step-badge">1</span> Draft &rarr; Parse or Prompt</div>
             <span id="char-count" class="status">0 chars</span>
           </div>
           <div class="panel-body">
@@ -333,15 +366,16 @@
               </div>
             </div>
             <div class="field">
-              <label for="source-file">Upload Text</label>
-              <input id="source-file" type="file" accept=".txt,text/plain">
+              <label for="source-file">Upload Text / Fountain</label>
+              <input id="source-file" type="file" accept=".txt,.fountain,.md,text/plain">
             </div>
             <div class="field">
               <label for="source-text">Unformatted Draft</label>
-              <textarea id="source-text" spellcheck="true" placeholder="Paste raw script text here..."></textarea>
+              <textarea id="source-text" spellcheck="true" placeholder="Paste raw script text or Fountain draft here..."></textarea>
             </div>
             <div class="row">
-              <button id="copy-prompt-btn" class="btn primary" type="button"><i data-lucide="copy"></i> Copy LLM Prompt</button>
+              <button id="local-parse-btn" class="btn primary" type="button"><i data-lucide="zap"></i> Quick Local Format</button>
+              <button id="copy-prompt-btn" class="btn" type="button"><i data-lucide="copy"></i> Copy LLM Prompt</button>
               <button id="clear-btn" class="btn" type="button"><i data-lucide="trash-2"></i> Clear All</button>
             </div>
             <div id="prompt-status" class="status" aria-live="polite"></div>
@@ -350,10 +384,10 @@
 
         <section class="panel" aria-label="Paste the LLM reply">
           <div class="panel-head">
-            <div class="panel-title"><span class="step-badge">2</span> Paste LLM Reply</div>
+            <div class="panel-title"><span class="step-badge">2</span> Paste LLM Reply (Optional)</div>
           </div>
           <div class="panel-body">
-            <p class="hint">Run the copied prompt in ChatGPT, Gemini, Claude, or any other model. Copy the model's whole reply and paste it below &mdash; code fences and extra chatter are stripped automatically.</p>
+            <p class="hint">For rough prose or messy notes, run the copied prompt in ChatGPT, Gemini, or Claude. Paste the model's reply below &mdash; code fences and chatter are stripped automatically.</p>
             <div class="field">
               <label for="llm-reply">LLM Reply (JSON)</label>
               <textarea id="llm-reply" class="compact" spellcheck="false" placeholder='{"title":"","author":"","notes":"","elements":[{"type":"scene-heading","text":"INT. ROOM - DAY"}]}'></textarea>
@@ -392,6 +426,7 @@
               <button id="add-block-btn" class="btn" type="button"><i data-lucide="plus"></i> Add Block</button>
               <button id="download-btn" class="btn primary" type="button" disabled><i data-lucide="download"></i> Download FDX</button>
               <button id="courius-btn" class="btn" type="button" disabled><i data-lucide="send"></i> Send to Courius</button>
+              <button id="critique-btn" class="btn" type="button" disabled><i data-lucide="message-square"></i> Copy Critique Prompt</button>
             </div>
           </div>
         </div>
@@ -419,11 +454,13 @@
       var blockCount = document.getElementById('block-count');
       var previewSummary = document.getElementById('preview-summary');
       var clearBtn = document.getElementById('clear-btn');
+      var localParseBtn = document.getElementById('local-parse-btn');
       var copyPromptBtn = document.getElementById('copy-prompt-btn');
       var importJsonBtn = document.getElementById('import-json-btn');
       var addBlockBtn = document.getElementById('add-block-btn');
       var downloadBtn = document.getElementById('download-btn');
       var couriusBtn = document.getElementById('courius-btn');
+      var critiqueBtn = document.getElementById('critique-btn');
       var themeBtn = document.getElementById('theme-btn');
       var currentDoc = { title: '', author: '', notes: '', elements: [] };
       var DRAFT_KEY = 'writingtools_textfdx_draft_v1';
@@ -456,16 +493,17 @@
           return acc;
         }, {});
         var labels = [
-          ['scene-heading', 'scenes'],
-          ['character', 'characters'],
-          ['dialogue', 'dialogue'],
-          ['action', 'action'],
-          ['transition', 'transitions'],
-          ['parenthetical', 'parentheticals']
+          ['scene-heading', 'scene', 'scenes'],
+          ['character', 'character', 'characters'],
+          ['dialogue', 'dialogue', 'dialogue'],
+          ['action', 'action', 'action'],
+          ['transition', 'transition', 'transitions'],
+          ['parenthetical', 'parenthetical', 'parentheticals']
         ].filter(function (entry) {
           return counts[entry[0]];
         }).map(function (entry) {
-          return '<span class="summary-pill">' + counts[entry[0]] + ' ' + entry[1] + '</span>';
+          var n = counts[entry[0]];
+          return '<span class="summary-pill">' + n + ' ' + (n === 1 ? entry[1] : entry[2]) + '</span>';
         });
         previewSummary.innerHTML = labels.join('');
         previewSummary.style.display = 'flex';
@@ -495,12 +533,14 @@
         updateButtons();
         updateCounts();
         updatePreviewSummary();
+        queueDraftSave();
       }
 
       function updateButtons() {
         var hasBlocks = currentDoc.elements.length > 0;
         downloadBtn.disabled = !hasBlocks;
         couriusBtn.disabled = !hasBlocks;
+        critiqueBtn.disabled = !hasBlocks;
       }
 
       function renderPreview(doc) {
@@ -533,13 +573,29 @@
         row.innerHTML =
           '<select aria-label="Block type">' + typeOptions(formatter.normalizeType(item.type)) + '</select>' +
           '<textarea aria-label="Block text">' + formatter.escapeHtml(item.text || '') + '</textarea>' +
-          '<button class="icon-btn block-remove" type="button" aria-label="Remove block"><i data-lucide="x"></i></button>';
+          '<div class="block-tools">' +
+            '<button class="icon-btn block-move" data-move="-1" type="button" aria-label="Move block up" title="Move up">&uarr;</button>' +
+            '<button class="icon-btn block-move" data-move="1" type="button" aria-label="Move block down" title="Move down">&darr;</button>' +
+            '<button class="icon-btn block-remove" type="button" aria-label="Remove block" title="Remove"><i data-lucide="x"></i></button>' +
+          '</div>';
         row.querySelector('select').addEventListener('change', syncDocFromPreview);
         row.querySelector('textarea').addEventListener('input', syncDocFromPreview);
+        row.querySelectorAll('.block-move').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var dir = Number(btn.getAttribute('data-move'));
+            if (dir < 0 && row.previousElementSibling) {
+              preview.insertBefore(row, row.previousElementSibling);
+              syncDocFromPreview();
+            } else if (dir > 0 && row.nextElementSibling) {
+              preview.insertBefore(row.nextElementSibling, row);
+              syncDocFromPreview();
+            }
+          });
+        });
         row.querySelector('.block-remove').addEventListener('click', function () {
           row.remove();
           if (!preview.querySelector('.block')) {
-            preview.innerHTML = '<div class="preview-empty">Formatted blocks appear here after you paste an LLM reply in step 2.</div>';
+            preview.innerHTML = '<div class="preview-empty">Formatted blocks appear here after Quick Local Format or pasting an LLM reply.</div>';
           }
           syncDocFromPreview();
           iconRefresh();
@@ -547,6 +603,47 @@
         var empty = preview.querySelector('.preview-empty');
         if (empty) empty.remove();
         preview.appendChild(row);
+      }
+
+      function quickLocalFormat() {
+        var validation = formatter.validateInputText(sourceText.value);
+        if (!validation.ok) {
+          setStatus(promptStatus, validation.message, 'error');
+          return;
+        }
+        var sp = window.WTScreenplay;
+        if (!sp || (typeof sp.parseFountain !== 'function' && typeof sp.parsePlainScript !== 'function')) {
+          setStatus(promptStatus, 'Local parser unavailable.', 'error');
+          return;
+        }
+        var parsed = typeof sp.parseFountain === 'function'
+          ? sp.parseFountain(validation.text)
+          : { title: '', author: '', elements: sp.parsePlainScript(validation.text) };
+        if (!parsed.elements || !parsed.elements.length) {
+          setStatus(promptStatus, 'Could not find screenplay blocks in that text.', 'error');
+          return;
+        }
+        renderPreview({
+          title: parsed.title || titleInput.value.trim(),
+          author: parsed.author || authorInput.value.trim(),
+          notes: '',
+          elements: parsed.elements
+        });
+        saveDraft();
+        setStatus(promptStatus, 'Parsed ' + currentDoc.elements.length + ' blocks locally. Review them in step 3.', 'ok');
+        notify('Formatted locally without an LLM.', 'success');
+      }
+
+      async function copyCritiquePrompt() {
+        syncDocFromPreview();
+        if (!currentDoc.elements.length || !window.WTScreenplay || typeof window.WTScreenplay.buildCritiquePrompt !== 'function') return;
+        var prompt = window.WTScreenplay.buildCritiquePrompt(currentDoc);
+        try {
+          await navigator.clipboard.writeText(prompt);
+          notify('Critique prompt copied — paste into any LLM.', 'success');
+        } catch (_) {
+          notify('Clipboard unavailable.', 'error');
+        }
       }
 
       function importLlmReply() {
@@ -637,7 +734,9 @@
           localStorage.setItem(DRAFT_KEY, JSON.stringify({
             text: sourceText.value,
             title: titleInput.value,
-            author: authorInput.value
+            author: authorInput.value,
+            reply: llmReply.value,
+            previewDoc: currentDoc.elements.length ? currentDoc : null
           }));
         } catch (_) {}
       }
@@ -650,24 +749,39 @@
           if (typeof parsed.text === 'string') sourceText.value = parsed.text;
           if (typeof parsed.title === 'string') titleInput.value = parsed.title;
           if (typeof parsed.author === 'string') authorInput.value = parsed.author;
+          if (typeof parsed.reply === 'string') llmReply.value = parsed.reply;
+          if (parsed.previewDoc && Array.isArray(parsed.previewDoc.elements) && parsed.previewDoc.elements.length) {
+            renderPreview(parsed.previewDoc);
+          }
         } catch (_) {}
       }
 
       var draftSaveTimer = null;
       function queueDraftSave() {
         clearTimeout(draftSaveTimer);
-        draftSaveTimer = setTimeout(saveDraft, 500);
+        draftSaveTimer = setTimeout(saveDraft, 400);
+      }
+
+      function applyTheme(theme) {
+        var mode = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-wt-theme', mode);
+        if (window.WTTheme) window.WTTheme.setColorSchemeMeta(mode);
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.content = mode === 'light' ? '#f7f3ea' : '#0b0c10';
+        themeBtn.innerHTML = '<i data-lucide="' + (mode === 'light' ? 'moon' : 'sun') + '"></i>';
+        themeBtn.setAttribute('aria-label', mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
+        iconRefresh();
       }
 
       function loadTheme() {
         var saved = localStorage.getItem('writingtools_theme') || 'dark';
-        document.documentElement.setAttribute('data-wt-theme', saved === 'light' ? 'light' : 'dark');
+        applyTheme(saved);
       }
 
       function toggleTheme() {
         var next = document.documentElement.getAttribute('data-wt-theme') === 'light' ? 'dark' : 'light';
-        document.documentElement.setAttribute('data-wt-theme', next);
-        localStorage.setItem('writingtools_theme', next);
+        applyTheme(next);
+        try { localStorage.setItem('writingtools_theme', next); } catch (_) {}
       }
 
       sourceText.addEventListener('input', function () {
@@ -676,6 +790,7 @@
       });
       titleInput.addEventListener('input', queueDraftSave);
       authorInput.addEventListener('input', queueDraftSave);
+      llmReply.addEventListener('input', queueDraftSave);
       sourceFile.addEventListener('change', function () {
         var file = sourceFile.files && sourceFile.files[0];
         if (!file) return;
@@ -689,6 +804,7 @@
         });
       });
       clearBtn.addEventListener('click', clearAll);
+      localParseBtn.addEventListener('click', quickLocalFormat);
       copyPromptBtn.addEventListener('click', copyManualPrompt);
       importJsonBtn.addEventListener('click', importLlmReply);
       addBlockBtn.addEventListener('click', function () {
@@ -698,13 +814,19 @@
       });
       downloadBtn.addEventListener('click', downloadFdx);
       couriusBtn.addEventListener('click', sendToCourius);
+      critiqueBtn.addEventListener('click', copyCritiquePrompt);
       previewTitle.addEventListener('input', syncDocFromPreview);
       previewAuthor.addEventListener('input', syncDocFromPreview);
       themeBtn.addEventListener('click', toggleTheme);
+      window.addEventListener('storage', function (e) {
+        if (e && e.key === 'writingtools_theme' && e.newValue) applyTheme(e.newValue);
+      });
 
       window.WTToolActions = {
         exportPrimary: downloadFdx,
-        primaryHandoff: sendToCourius
+        handoffPrimary: sendToCourius,
+        critiquePrompt: copyCritiquePrompt,
+        toggleTheme: toggleTheme
       };
 
       loadTheme();

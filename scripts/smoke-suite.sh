@@ -39,7 +39,9 @@ run_pw() {
           joterie) code=j ;;
           beathive) code=b ;;
           courius) code=r ;;
-          *) code=x ;;
+          texttofdx) code=x ;;
+          feedbackform) code=f ;;
+          *) code=z ;;
         esac
         args[$i]="-s=wt${SMOKE_RUN_ID}${code}"
         ;;
@@ -142,18 +144,18 @@ assert_no_console_errors() {
   local session="$1"
   local output file_line log_path details
   output="$(run_pw -s="$session" console || true)"
-  if printf '%s' "$output" | rg -q 'Errors:\s*[1-9][0-9]*'; then
+  if printf '%s' "$output" | grep -Eq 'Errors:[[:space:]]*[1-9][0-9]*'; then
     echo "$output"
     echo "Console errors detected for session: $session" >&2
     exit 1
   fi
 
-  file_line="$(printf '%s' "$output" | rg -o '\.playwright-cli/console-[^)]*\.log' || true)"
+  file_line="$(printf '%s' "$output" | grep -Eo '\.playwright-cli/console-[^)]*\.log' | head -n 1 || true)"
   if [[ -n "$file_line" ]]; then
     log_path="$HOME/$file_line"
     if [[ -f "$log_path" ]]; then
       details="$(cat "$log_path")"
-      if printf '%s' "$details" | rg -q 'Errors:\s*[1-9][0-9]*'; then
+      if printf '%s' "$details" | grep -Eq 'Errors:[[:space:]]*[1-9][0-9]*'; then
         echo "$details"
         echo "Console errors detected for session: $session" >&2
         exit 1
@@ -183,7 +185,7 @@ cleanup() {
 
 require_cmd python3
 require_cmd npx
-require_cmd rg
+require_cmd grep
 
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -196,6 +198,8 @@ open_and_check wt-thisbutthat ThisButThat.html
 open_and_check wt-joterie Joterie.html
 open_and_check wt-beathive BeatHive.html
 open_and_check wt-courius Courius.html
+open_and_check wt-texttofdx TextToFDX.html
+open_and_check wt-feedbackform FeedbackForm.html
 
 echo "==> critical interactions"
 

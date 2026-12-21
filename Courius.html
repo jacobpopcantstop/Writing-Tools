@@ -3,9 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="dark light">
     <link rel="stylesheet" href="shared-polish.css">
     <title>Courius Screenwriter</title>
-    <meta name="description" content="A screenplay editor with industry-standard FDX/RTF export.">
+    <meta name="description" content="A screenplay editor with industry-standard FDX, RTF, and Fountain export.">
+    <script src="shared-theme.js"></script>
     <script src="shared-toast.js"></script>
     <script src="shared-courius.js"></script>
     <script src="courius-format.js"></script>
@@ -1012,6 +1014,93 @@
                 max-height: calc(66vh - env(safe-area-inset-top));
             }
         }
+        /* Find & Replace non-modal dialog */
+        dialog#find-dialog {
+            position: fixed;
+            top: 62px;
+            left: 20px;
+            right: auto;
+            margin: 0;
+            padding: 12px;
+            width: min(360px, calc(100vw - 40px));
+            border: 1px solid color-mix(in srgb, var(--ui-text) 16%, transparent);
+            border-radius: 12px;
+            background: var(--ui-bg);
+            color: var(--ui-text);
+            box-shadow: var(--shadow), 0 12px 32px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            font-family: var(--courier);
+            z-index: 1650;
+        }
+        dialog#find-dialog[open] { display: grid; gap: 8px; }
+        .find-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+        .find-row { display: flex; gap: 6px; align-items: center; }
+        .find-input {
+            flex: 1;
+            min-width: 0;
+            border: 1px solid color-mix(in srgb, var(--ui-text) 18%, transparent);
+            border-radius: 7px;
+            background: color-mix(in srgb, var(--paper-color) 85%, transparent);
+            color: var(--text-color);
+            font: 12px var(--courier);
+            padding: 6px 8px;
+            outline: none;
+        }
+        .find-input:focus { border-color: var(--accent); }
+        .find-btn {
+            border: 1px solid color-mix(in srgb, var(--ui-text) 18%, transparent);
+            background: transparent;
+            color: var(--ui-text);
+            border-radius: 7px;
+            padding: 5px 8px;
+            font: 700 11px var(--courier);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .find-btn:hover { background: color-mix(in srgb, var(--ui-text) 10%, transparent); }
+        .find-btn.primary { border-color: var(--accent); color: var(--accent); }
+        .find-opts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 11px; opacity: 0.85; }
+        .find-opts label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+        .find-status { font-size: 11px; opacity: 0.7; }
+        .find-hit-block { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+
+        /* Telemetry pill & cast breakdown */
+        #telemetry-btn {
+            border: 1px solid transparent;
+            border-radius: 999px;
+            padding: 2px 7px;
+            font-family: var(--courier);
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            color: var(--ui-text);
+            background: transparent;
+            cursor: pointer;
+            opacity: 0.85;
+        }
+        #telemetry-btn:hover { border-color: color-mix(in srgb, var(--ui-text) 25%, transparent); opacity: 1; }
+        .telemetry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+        .telemetry-stat {
+            border: 1px solid color-mix(in srgb, var(--ui-text) 12%, transparent);
+            border-radius: 8px;
+            padding: 8px;
+        }
+        .telemetry-stat small { display: block; font-size: 10px; text-transform: uppercase; opacity: 0.6; }
+        .telemetry-stat strong { font-size: 15px; }
+        .cast-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 0;
+            border-bottom: 1px solid color-mix(in srgb, var(--ui-text) 10%, transparent);
+            font-size: 12px;
+        }
+        .cast-row:last-child { border-bottom: none; }
+        body.drawer-open .actions-bar .side-btn::after { display: none; }
+
+        @media print {
+            dialog#find-dialog, #telemetry-panel { display: none !important; }
+        }
     </style>
 </head>
 <body>
@@ -1045,17 +1134,53 @@
     <button class="side-btn" id="more-btn" data-label="More" aria-label="More" aria-haspopup="menu" onclick="toggleMenu('menu-more', this)"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
 </div>
 
+<div id="telemetry-panel" class="imports-panel">
+    <div class="imports-header">
+        <span>Sketch Stats &amp; Cast</span>
+        <button onclick="toggleTelemetryPanel(false)">Close</button>
+    </div>
+    <div id="telemetry-body" class="imports-list"></div>
+</div>
+
+<dialog id="find-dialog" aria-labelledby="find-dialog-title">
+    <div class="find-head">
+        <strong id="find-dialog-title">Find &amp; Replace</strong>
+        <span id="find-match-count" class="find-status">0 matches</span>
+        <button type="button" class="find-btn" onclick="closeFindBar()" aria-label="Close find bar">×</button>
+    </div>
+    <div class="find-row">
+        <input id="find-query" class="find-input" type="text" placeholder="Find text or character..." autocomplete="off">
+        <button type="button" class="find-btn" onclick="stepFind(-1)" title="Previous match">↑</button>
+        <button type="button" class="find-btn" onclick="stepFind(1)" title="Next match">↓</button>
+    </div>
+    <div class="find-row">
+        <input id="replace-query" class="find-input" type="text" placeholder="Replace with..." autocomplete="off">
+        <button type="button" class="find-btn" onclick="replaceCurrentMatch()">Replace</button>
+        <button type="button" class="find-btn primary" onclick="replaceAllMatches()">All</button>
+    </div>
+    <div class="find-opts">
+        <label><input type="checkbox" id="find-case"> Match case</label>
+        <label><input type="checkbox" id="find-char-only"> Character cues only</label>
+    </div>
+</dialog>
+
 <div id="menu-export" class="menu-pop" role="menu" aria-label="Export">
     <div class="menu-title">Export</div>
     <button role="menuitem" onclick="runMenu(downloadFDX)">Final Draft <span>.fdx</span></button>
     <button role="menuitem" onclick="runMenu(downloadRTF)">Word / RTF <span>.rtf</span></button>
-    <button role="menuitem" onclick="runMenu(() => window.print())">Print or save PDF <span>Ctrl+P</span></button>
+    <button role="menuitem" onclick="runMenu(downloadFountain)">Fountain <span>.fountain</span></button>
+    <button role="menuitem" onclick="runMenu(() => window.print())">Print or save PDF <span id="print-shortcut-hint">Ctrl+P</span></button>
+    <div class="menu-sep"></div>
+    <button role="menuitem" onclick="runMenu(copyCritiquePrompt)">Copy critique prompt <span>LLM</span></button>
 </div>
 
 <div id="menu-more" class="menu-pop" role="menu" aria-label="More">
+    <button role="menuitem" onclick="runMenu(openFindBar)">Find &amp; replace <span id="find-shortcut-hint">Ctrl+F</span></button>
+    <button role="menuitem" onclick="runMenu(() => toggleTelemetryPanel(true))">Sketch stats &amp; cast</button>
     <button role="menuitem" onclick="runMenu(toggleTitlePage)">Title page</button>
-    <button role="menuitem" onclick="runMenu(() => document.getElementById('file-input').click())">Import FDX…</button>
+    <button role="menuitem" onclick="runMenu(() => document.getElementById('file-input').click())">Import FDX / Fountain…</button>
     <button role="menuitem" onclick="runMenu(() => toggleImportsPanel(true))">Imports &amp; recovery snapshots</button>
+    <button role="menuitem" onclick="runMenu(undoStructural)">Undo last format/replace <span>Alt+Z</span></button>
     <button role="menuitem" onclick="runMenu(toggleHelp)">Keyboard shortcuts <span>?</span></button>
     <div class="menu-sep"></div>
     <button role="menuitem" class="danger" onclick="runMenu(resetScript)">Clear script…</button>
@@ -1082,6 +1207,8 @@
         <div class="shortcut-row"><span>Auto scene heading / transition</span><span class="shortcut-key">INT. · CUT TO:</span></div>
         <div class="shortcut-row"><span>Sticky Note on this line</span><span class="shortcut-key">Alt+N</span></div>
         <div class="shortcut-row"><span>Save Now</span><span class="shortcut-key">Ctrl+S</span></div>
+        <div class="shortcut-row"><span>Find &amp; Replace / Rename Character</span><span class="shortcut-key">Ctrl+F</span></div>
+        <div class="shortcut-row"><span>Undo Structural Change / Replace</span><span class="shortcut-key">Alt+Z</span></div>
         <div class="shortcut-row"><span>New Line</span><span class="shortcut-key">Enter</span></div>
         <div class="shortcut-row"><span>Split line at cursor</span><span class="shortcut-key">Enter mid-line</span></div>
         <div class="shortcut-row"><span>Element Menu (on empty line)</span><span class="shortcut-key">Enter</span></div>
@@ -1097,15 +1224,15 @@
 </div>
 
 <div class="floating-controls element-bar">
-    <button class="side-btn" data-type="scene-heading" data-label="Scene Heading" onclick="changeElementType('scene-heading')">EXT.</button>
-    <button class="side-btn" data-type="action" data-label="Action" onclick="changeElementType('action')">ACT</button>
-    <button class="side-btn" data-type="character" data-label="Character" onclick="changeElementType('character')">NAME</button>
-    <button class="side-btn" data-type="parenthetical" data-label="Parenthetical" onclick="changeElementType('parenthetical')">( )</button>
+    <button class="side-btn" data-type="scene-heading" data-label="Scene Heading" onmousedown="event.preventDefault()" onclick="changeElementType('scene-heading')">EXT.</button>
+    <button class="side-btn" data-type="action" data-label="Action" onmousedown="event.preventDefault()" onclick="changeElementType('action')">ACT</button>
+    <button class="side-btn" data-type="character" data-label="Character" onmousedown="event.preventDefault()" onclick="changeElementType('character')">NAME</button>
+    <button class="side-btn" data-type="parenthetical" data-label="Parenthetical" onmousedown="event.preventDefault()" onclick="changeElementType('parenthetical')">( )</button>
     <button class="side-btn talk-btn" id="talk-btn" data-type="dialogue" data-label="Dialogue · hold for dual dialogue">TALK</button>
-    <button class="side-btn" data-type="transition" data-label="Transition" onclick="changeElementType('transition')">CUT</button>
+    <button class="side-btn" data-type="transition" data-label="Transition" onmousedown="event.preventDefault()" onclick="changeElementType('transition')">CUT</button>
 </div>
 
-<input type="file" id="file-input" accept=".fdx" style="display: none;" onchange="importFDX(this)">
+<input type="file" id="file-input" accept=".fdx,.fountain,.txt" style="display: none;" onchange="importScriptFile(this)">
 <div id="autocomplete-dropdown" class="autocomplete-dropdown"></div>
 
 <main id="editor-container" onclick="focusEditor(event)" onscroll="updatePageCount()">
@@ -1115,12 +1242,12 @@
 
 <div id="save-bar">
     <button id="active-doc-name" type="button" title="Switch scripts" onclick="toggleFilesPanel()">Untitled Script</button>
-    | <span id="page-count">Pg 1</span> | <span id="save-status">Ready</span>
+    | <span id="page-count">Pg 1</span> | <button id="telemetry-btn" type="button" title="Sketch runtime & cast breakdown" onclick="toggleTelemetryPanel()">0 cast</button> | <span id="save-status">Ready</span>
  <button id="notes-toggle" type="button" hidden title="Show or hide sticky notes" onclick="toggleNotesVisible()">✎ 0</button>
     | <button id="writing-timer-btn" type="button" title="Click to start or pause the alarm. Double-click to set minutes."><span id="writing-timer-label">Alarm</span> <span id="writing-timer">25:00</span></button>
 </div>
 
-<a class="suite-link" href="index.html" style="position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 10; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.15; color: var(--text-color); text-decoration: none; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.5'" onmouseout="this.style.opacity='0.15'">Writing Tools Suite</a>
+<a class="suite-link" href="index.html" style="position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 10; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.38; color: var(--text-color); text-decoration: none; transition: opacity 0.2s;" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='0.38'">Writing Tools Suite</a>
 
 <script>
     const EDITOR = document.getElementById('page');
@@ -1208,7 +1335,7 @@
         if (!raw.trim()) return '';
         const container = document.createElement('div');
         container.innerHTML = raw;
-        container.querySelectorAll('script,iframe,object,embed,link,meta').forEach((node) => node.remove());
+        container.querySelectorAll('script,style,iframe,object,embed,link,meta,base,svg,math,template,form').forEach((node) => node.remove());
         container.querySelectorAll('font').forEach((node) => {
             const parent = node.parentNode;
             if (!parent) return;
@@ -1224,7 +1351,7 @@
                     el.removeAttribute(attr.name);
                     return;
                 }
-                if ((name === 'href' || name === 'src') && /^\s*javascript:/i.test(value)) {
+                if ((name === 'href' || name === 'src') && /^\s*(?:javascript|data|vbscript):/i.test(value)) {
                     el.removeAttribute(attr.name);
                 }
                 if (name === 'style') {
@@ -1313,6 +1440,14 @@
         `;
     }
 
+    function syncDrawerBodyClass() {
+        const anyOpen = ['imports-panel', 'files-panel', 'telemetry-panel'].some((id) => {
+            const node = document.getElementById(id);
+            return !!(node && node.classList.contains('open'));
+        });
+        document.body.classList.toggle('drawer-open', anyOpen);
+    }
+
     function toggleImportsPanel(forceOpen) {
         const panel = document.getElementById('imports-panel');
         if (!panel) return;
@@ -1323,6 +1458,7 @@
         } else {
             panel.classList.remove('open');
         }
+        syncDrawerBodyClass();
     }
 
     function restoreImport(importId, mode) {
@@ -1748,6 +1884,7 @@
         } else {
             panel.classList.remove('open');
         }
+        syncDrawerBodyClass();
     }
 
     // Open a script another tool handed off. Reads (and clears) the shared
@@ -1790,9 +1927,23 @@
         renderWritingTimer();
         renderImportHistory();
         consumeOpenRequest();
+        updateTelemetry();
+        const isMac = /Mac|iP(hone|ad|od)/.test(navigator.platform || '');
+        if (isMac) {
+            const pHint = document.getElementById('print-shortcut-hint');
+            const fHint = document.getElementById('find-shortcut-hint');
+            if (pHint) pHint.textContent = '⌘P';
+            if (fHint) fHint.textContent = '⌘F';
+        }
     });
 
     window.addEventListener('storage', (e) => {
+        if (e && e.key === 'writingtools_theme' && e.newValue) {
+            if (currentCouriusTheme() !== 'sepia' || e.newValue === 'dark') {
+                applyCouriusTheme(e.newValue === 'light' ? 'light' : 'dark');
+            }
+            return;
+        }
         if (e && e.key === OPEN_REQUEST_KEY && e.newValue) {
             consumeOpenRequest();
             return;
@@ -1845,6 +1996,9 @@
         const name = THEMES.includes(theme) ? theme : 'dark';
         document.body.classList.toggle('day-mode', name === 'light');
         document.body.classList.toggle('sepia-mode', name === 'sepia');
+        const scheme = name === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-wt-theme', scheme);
+        if (window.WTTheme) window.WTTheme.setColorSchemeMeta(scheme);
         const next = THEMES[(THEMES.indexOf(name) + 1) % THEMES.length];
         const btn = document.getElementById('theme-btn');
         if (btn) btn.setAttribute('data-label', 'Theme: ' + THEME_NAMES[name] + ' · next ' + THEME_NAMES[next] + ' (Ctrl+D)');
@@ -2900,16 +3054,55 @@
         div.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
+    let lastFocusedBlock = null;
+    const structuralUndoStack = [];
+
+    function pushUndoCheckpoint(label) {
+        const html = getEditorHtmlForStorage();
+        if (!html) return;
+        const top = structuralUndoStack[structuralUndoStack.length - 1];
+        if (top && top.html === html) return;
+        structuralUndoStack.push({ html, label: label || 'change' });
+        if (structuralUndoStack.length > 40) structuralUndoStack.shift();
+    }
+
+    function undoStructural() {
+        const entry = structuralUndoStack.pop();
+        if (!entry) {
+            say('Nothing to undo');
+            return;
+        }
+        EDITOR.innerHTML = sanitizeImportedHtml(entry.html);
+        updateSuggestions();
+        updateSelectorUI();
+        updatePageCount();
+        scheduleNotesLayout();
+        triggerSave();
+        say('Undid ' + entry.label);
+    }
+
     function changeElementType(type) {
         const sel = window.getSelection();
-        const currentBlock = getBlock(sel.anchorNode);
+        let currentBlock = getBlock(sel && sel.anchorNode);
+        if (!currentBlock && lastFocusedBlock && EDITOR.contains(lastFocusedBlock)) {
+            currentBlock = lastFocusedBlock;
+        }
+        if (!currentBlock) {
+            const blocks = getFlatBlocks().filter((b) => !b.classList.contains('title-page-container'));
+            currentBlock = blocks[blocks.length - 1] || null;
+        }
         if (currentBlock && !currentBlock.classList.contains('title-page-container')) {
             if (isDualBlock(currentBlock) && !SPEECH_TYPES.includes(type)) {
                 STATUS.innerText = 'Dual dialogue holds only character, parenthetical, dialogue';
                 return;
             }
+            pushUndoCheckpoint('element type');
             setBlockType(currentBlock, type);
+            lastFocusedBlock = currentBlock;
             updateSelectorUI();
+            if (!sel || !sel.anchorNode || !currentBlock.contains(sel.anchorNode)) {
+                placeCaretAtEnd(currentBlock);
+            }
             EDITOR.focus();
             triggerSave();
         }
@@ -2918,6 +3111,7 @@
     function updateSelectorUI() {
         const sel = window.getSelection();
         const block = getBlock(sel.anchorNode);
+        if (block && !block.classList.contains('title-page-container')) lastFocusedBlock = block;
         const type = block ? block.className : null;
         document.querySelectorAll('.element-bar .side-btn[data-type]').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.type === type);
@@ -3413,6 +3607,82 @@
         PAGE_COUNT.innerText = "Pg " + Math.min(pageNum, totalPages) + "/" + totalPages;
     }
 
+    // --- Script Import (FDX & Fountain) ---
+    function importScriptFile(input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (/\.fdx$/i.test(file.name)) {
+            importFDX(input);
+            return;
+        }
+        importFountain(input);
+    }
+
+    function importFountain(input) {
+        const file = input.files[0];
+        input.value = '';
+        if (!file) return;
+        const currentHtml = getEditorHtmlForStorage();
+        const hasContent = currentHtml.replace(/<[^>]+>/g, '').trim().length > 0;
+        if (hasContent) {
+            if (!confirm('Importing "' + file.name + '" replaces the current script. A recovery snapshot of the current draft will be saved first. Continue?')) return;
+            saveRecoverySnapshot(currentHtml, 'pre-fountain-import', { fileName: file.name });
+        }
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const parsed = WTScreenplay.parseFountain(e.target.result || '');
+            if (!parsed.elements || !parsed.elements.length) {
+                STATUS.innerText = 'No screenplay blocks found in file';
+                alert('Could not find any screenplay lines in that file. Nothing was changed.');
+                return;
+            }
+            EDITOR.innerHTML = '';
+            if (parsed.title || parsed.author || parsed.contact) {
+                const tp = document.createElement('div');
+                tp.className = 'title-page-container';
+                tp.contentEditable = 'false';
+                tp.innerHTML = `
+                    <div class="tp-title" contenteditable="true" data-placeholder="TITLE">${escapeHtml(parsed.title || 'TITLE')}</div>
+                    <div class="tp-by">by</div>
+                    <div class="tp-author" contenteditable="true" data-placeholder="Author Name">${escapeHtml(parsed.author || 'Author Name')}</div>
+                    <div class="tp-contact" contenteditable="true" data-placeholder="Contact Info">${escapeHtml(parsed.contact || 'Contact Info')}</div>
+                `;
+                EDITOR.prepend(tp);
+            }
+            for (let i = 0; i < parsed.elements.length; i += 1) {
+                const el = parsed.elements[i];
+                if (el.dual) {
+                    const gid = el.dual;
+                    const wrapper = buildDualWrapper();
+                    const cols = wrapper.children;
+                    let chars = 0;
+                    while (i < parsed.elements.length && parsed.elements[i].dual === gid) {
+                        const item = parsed.elements[i];
+                        if (item.type === 'character') chars += 1;
+                        const div = document.createElement('div');
+                        setBlockType(div, SPEECH_TYPES.includes(item.type) ? item.type : 'dialogue');
+                        div.innerText = item.text || '\n';
+                        cols[chars >= 2 ? 1 : 0].appendChild(div);
+                        i += 1;
+                    }
+                    i -= 1;
+                    if (cols[0].children.length && cols[1].children.length) EDITOR.appendChild(wrapper);
+                    else Array.from(cols[0].children).concat(Array.from(cols[1].children)).forEach((line) => EDITOR.appendChild(line));
+                    continue;
+                }
+                const div = document.createElement('div');
+                setBlockType(div, el.type);
+                div.innerText = el.text || '\n';
+                EDITOR.appendChild(div);
+            }
+            if (EDITOR.children.length === 0) createLine('scene-heading');
+            triggerSave();
+            updateSuggestions();
+            say('Imported Fountain script');
+        };
+        reader.readAsText(file);
+    }
+
     // --- FDX Import ---
     function importFDX(input) {
         const file = input.files[0];
@@ -3634,11 +3904,14 @@
         };
     }
 
-    // --- FDX Export ---
+    // --- FDX / RTF / Fountain Export ---
     function exportFileName(titlePageTitle, extension) {
         const docs = getDocs();
         const active = docs.find((d) => d.id === getActiveDocId());
-        const rawName = String(titlePageTitle || '').trim() || deriveDocName() || (active && active.name) || 'script';
+        const explicitDocName = active && active.name && (!active.auto || !/^Untitled Script/i.test(active.name))
+            ? active.name
+            : '';
+        const rawName = String(titlePageTitle || '').trim() || explicitDocName || deriveDocName() || (active && active.name) || 'script';
         const slug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'script';
         return slug + '.' + extension;
     }
@@ -3646,7 +3919,7 @@
     function downloadFDX() {
         var tp = collectTitlePage();
         var elements = WTScreenplay.extractElements(collectScriptElements());
-        var xml = WTScreenplay.buildFdx({ title: tp.title, author: tp.author, elements: elements });
+        var xml = WTScreenplay.buildFdx({ title: tp.title, author: tp.author, contact: tp.contact, elements: elements });
         var blob = new Blob([xml], { type: 'text/xml' });
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -3666,6 +3939,228 @@
         a.click();
         URL.revokeObjectURL(a.href);
     }
+
+    function downloadFountain() {
+        var tp = collectTitlePage();
+        var elements = WTScreenplay.extractElements(collectScriptElements());
+        var text = WTScreenplay.buildFountain({ title: tp.title, author: tp.author, contact: tp.contact, elements: elements });
+        var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = exportFileName(tp.title, 'fountain');
+        a.click();
+        URL.revokeObjectURL(a.href);
+        say('Exported .fountain');
+    }
+
+    function copyCritiquePrompt() {
+        var tp = collectTitlePage();
+        var elements = WTScreenplay.extractElements(collectScriptElements());
+        var prompt = WTScreenplay.buildCritiquePrompt({ title: tp.title, author: tp.author, elements: elements });
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+            say('Clipboard unavailable');
+            return;
+        }
+        navigator.clipboard.writeText(prompt).then(
+            function () { say('Critique prompt copied — paste into any LLM'); },
+            function () { say('Copy failed'); }
+        );
+    }
+
+    // --- Sketch Telemetry & Cast Breakdown ---
+    function formatRuntime(seconds) {
+        if (!seconds) return '0m';
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        if (!mins) return secs + 's';
+        return secs ? (mins + 'm ' + secs + 's') : (mins + 'm');
+    }
+
+    function updateTelemetry() {
+        if (!window.WTScreenplay || typeof WTScreenplay.analyzeScript !== 'function') return;
+        const stats = WTScreenplay.analyzeScript(WTScreenplay.extractElements(collectScriptElements()));
+        const btn = document.getElementById('telemetry-btn');
+        if (btn) {
+            const rt = formatRuntime(stats.estSeconds);
+            btn.textContent = '~' + rt + ' · ' + stats.cast.length + ' cast';
+        }
+        const panel = document.getElementById('telemetry-panel');
+        if (panel && panel.classList.contains('open')) renderTelemetryPanel(stats);
+    }
+
+    function renderTelemetryPanel(stats) {
+        const body = document.getElementById('telemetry-body');
+        if (!body) return;
+        const s = stats || WTScreenplay.analyzeScript(WTScreenplay.extractElements(collectScriptElements()));
+        const castHtml = s.cast.length
+            ? s.cast.map((c) => `<div class="cast-row"><strong>${escapeHtml(c.name)}</strong><span>${c.lines} cue${c.lines === 1 ? '' : 's'} · ${c.words}w</span></div>`).join('')
+            : '<div class="imports-empty">No speaking characters yet.</div>';
+        body.innerHTML = `
+            <div class="telemetry-grid">
+                <div class="telemetry-stat"><small>Est. Runtime</small><strong>~${escapeHtml(formatRuntime(s.estSeconds))}</strong></div>
+                <div class="telemetry-stat"><small>Est. Pages</small><strong>${s.estPages || 0} pg</strong></div>
+                <div class="telemetry-stat"><small>Cast Size</small><strong>${s.cast.length} role${s.cast.length === 1 ? '' : 's'}</strong></div>
+                <div class="telemetry-stat"><small>Scenes / Words</small><strong>${s.scenes} · ${s.words}w</strong></div>
+            </div>
+            <div class="imports-section-title">Speaking Cast</div>
+            <div>${castHtml}</div>
+            <div style="margin-top:12px;">
+                <button type="button" class="find-btn primary" style="width:100%;padding:8px;" onclick="copyCritiquePrompt()">Copy Sketch Critique Prompt</button>
+            </div>
+        `;
+    }
+
+    function toggleTelemetryPanel(forceOpen) {
+        const panel = document.getElementById('telemetry-panel');
+        if (!panel) return;
+        const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !panel.classList.contains('open');
+        if (shouldOpen) {
+            renderTelemetryPanel();
+            panel.classList.add('open');
+        } else {
+            panel.classList.remove('open');
+        }
+        syncDrawerBodyClass();
+    }
+
+    // --- Find & Replace (with Character-Cue Rename mode) ---
+    let findMatchBlocks = [];
+    let findMatchIdx = -1;
+
+    function clearFindHighlights() {
+        EDITOR.querySelectorAll('.find-hit-block').forEach((n) => n.classList.remove('find-hit-block'));
+    }
+
+    function escapeRegExp(str) {
+        return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function buildFindRegex(query, caseSensitive) {
+        if (!query) return null;
+        return new RegExp(escapeRegExp(query), caseSensitive ? 'g' : 'gi');
+    }
+
+    function refreshFindMatches(keepIndex) {
+        clearFindHighlights();
+        const query = (document.getElementById('find-query')?.value || '');
+        const caseSensitive = !!document.getElementById('find-case')?.checked;
+        const charOnly = !!document.getElementById('find-char-only')?.checked;
+        const counter = document.getElementById('find-match-count');
+        findMatchBlocks = [];
+        if (!query) {
+            findMatchIdx = -1;
+            if (counter) counter.textContent = '0 matches';
+            return;
+        }
+        const re = buildFindRegex(query, caseSensitive);
+        let totalOccurrences = 0;
+        getFlatBlocks().forEach((block) => {
+            if (!block || block.classList.contains('title-page-container')) return;
+            if (charOnly && !block.classList.contains('character')) return;
+            const txt = getPureText(block);
+            const hits = txt.match(re);
+            if (hits && hits.length) {
+                findMatchBlocks.push(block);
+                totalOccurrences += hits.length;
+            }
+        });
+        if (!findMatchBlocks.length) {
+            findMatchIdx = -1;
+            if (counter) counter.textContent = '0 matches';
+            return;
+        }
+        if (!keepIndex || findMatchIdx < 0 || findMatchIdx >= findMatchBlocks.length) findMatchIdx = 0;
+        const active = findMatchBlocks[findMatchIdx];
+        active.classList.add('find-hit-block');
+        active.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (counter) counter.textContent = `${findMatchIdx + 1}/${findMatchBlocks.length} lines (${totalOccurrences})`;
+    }
+
+    function stepFind(delta) {
+        if (!findMatchBlocks.length) { refreshFindMatches(false); return; }
+        clearFindHighlights();
+        findMatchIdx = (findMatchIdx + delta + findMatchBlocks.length) % findMatchBlocks.length;
+        const active = findMatchBlocks[findMatchIdx];
+        active.classList.add('find-hit-block');
+        active.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const counter = document.getElementById('find-match-count');
+        if (counter) counter.textContent = `${findMatchIdx + 1}/${findMatchBlocks.length} lines`;
+    }
+
+    function replaceInBlock(block, re, replacement) {
+        const pure = getPureText(block);
+        const next = pure.replace(re, replacement);
+        if (next === pure) return false;
+        block.textContent = block.classList.contains('character') || block.classList.contains('scene-heading') || block.classList.contains('transition')
+            ? next.toUpperCase()
+            : next;
+        return true;
+    }
+
+    function replaceCurrentMatch() {
+        const query = document.getElementById('find-query')?.value || '';
+        const replacement = document.getElementById('replace-query')?.value || '';
+        const caseSensitive = !!document.getElementById('find-case')?.checked;
+        if (!query || findMatchIdx < 0 || !findMatchBlocks[findMatchIdx]) return;
+        pushUndoCheckpoint('replace');
+        const re = buildFindRegex(query, caseSensitive);
+        replaceInBlock(findMatchBlocks[findMatchIdx], re, replacement);
+        updateSuggestions();
+        triggerSave();
+        refreshFindMatches(true);
+    }
+
+    function replaceAllMatches() {
+        const query = document.getElementById('find-query')?.value || '';
+        const replacement = document.getElementById('replace-query')?.value || '';
+        const caseSensitive = !!document.getElementById('find-case')?.checked;
+        const charOnly = !!document.getElementById('find-char-only')?.checked;
+        if (!query) return;
+        refreshFindMatches(false);
+        if (!findMatchBlocks.length) return;
+        pushUndoCheckpoint('replace all');
+        const re = buildFindRegex(query, caseSensitive);
+        let changed = 0;
+        findMatchBlocks.forEach((block) => {
+            if (charOnly && !block.classList.contains('character')) return;
+            if (replaceInBlock(block, re, replacement)) changed += 1;
+        });
+        updateSuggestions();
+        triggerSave();
+        refreshFindMatches(false);
+        say(`Replaced in ${changed} line${changed === 1 ? '' : 's'} (Alt+Z to undo)`);
+    }
+
+    function openFindBar() {
+        const dlg = document.getElementById('find-dialog');
+        if (!dlg) return;
+        if (!dlg.open) dlg.show();
+        const input = document.getElementById('find-query');
+        const selText = (window.getSelection()?.toString() || '').trim();
+        if (selText && selText.length <= 48 && !selText.includes('\n')) input.value = selText;
+        input.focus();
+        input.select();
+        refreshFindMatches(false);
+    }
+
+    function closeFindBar() {
+        const dlg = document.getElementById('find-dialog');
+        if (dlg && dlg.open) dlg.close();
+        clearFindHighlights();
+        EDITOR.focus();
+    }
+
+    document.getElementById('find-query')?.addEventListener('input', () => refreshFindMatches(false));
+    document.getElementById('find-case')?.addEventListener('change', () => refreshFindMatches(false));
+    document.getElementById('find-char-only')?.addEventListener('change', () => refreshFindMatches(false));
+    document.getElementById('find-query')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); stepFind(e.shiftKey ? -1 : 1); }
+        if (e.key === 'Escape') { e.preventDefault(); closeFindBar(); }
+    });
+    document.getElementById('replace-query')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); replaceCurrentMatch(); }
+        if (e.key === 'Escape') { e.preventDefault(); closeFindBar(); }
+    });
 
     // --- Scene Navigator ---
     const SCENE_NAV = document.getElementById('scene-nav');
@@ -3704,10 +4199,11 @@
         });
     }
 
-    // Update scene nav when content changes
+    // Update scene nav & telemetry when content changes
     const originalTriggerSave = triggerSave;
     triggerSave = function() {
         originalTriggerSave();
+        updateTelemetry();
         if (SCENE_NAV.classList.contains('open')) {
             updateSceneNav();
         }
@@ -3753,7 +4249,9 @@
     }
 
     window.WTToolActions = {
-        exportPrimary: downloadFDX
+        exportPrimary: downloadFDX,
+        critiquePrompt: copyCritiquePrompt,
+        toggleTheme: toggleTheme
     };
 
     // --- Keyboard Shortcuts ---
@@ -3768,6 +4266,20 @@
             document.getElementById('help-modal').classList.remove('open');
             SCENE_NAV.classList.remove('open');
             toggleFilesPanel(false);
+            toggleTelemetryPanel(false);
+            closeFindBar();
+        }
+        // Ctrl/Cmd+F opens Find & Replace inside Courius
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F')) {
+            e.preventDefault();
+            openFindBar();
+            return;
+        }
+        // Alt+Z undoes the last structural change / Replace All
+        if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyZ') {
+            e.preventDefault();
+            undoStructural();
+            return;
         }
         // F to toggle the scripts panel (when not typing in any editable field)
         const ae = document.activeElement;
@@ -3859,12 +4371,12 @@
             sheet.appendChild(clone);
             if (contentHeight() > CONTENT_HEIGHT && sheet.children.length > 1) {
                 // The block overflows this page. Carry it to the next sheet,
-                // and never orphan a character cue or parenthetical at the
-                // bottom of a page away from its dialogue.
+                // and never orphan a scene heading, character cue, or
+                // parenthetical at the bottom of a page away from its content.
                 const carried = [clone];
                 let prev = clone.previousElementSibling;
                 while (prev && carried.length < 3 &&
-                       (prev.classList.contains('character') || prev.classList.contains('parenthetical'))) {
+                       (prev.classList.contains('scene-heading') || prev.classList.contains('character') || prev.classList.contains('parenthetical'))) {
                     carried.unshift(prev);
                     prev = prev.previousElementSibling;
                 }

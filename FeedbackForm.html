@@ -1,264 +1,676 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-wt-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="shared-polish.css">
-    <title>Sketch Comedy Feedback Form</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        @media print {
-            .no-print {
-                display: none !important;
-            }
-            body {
-                background-color: white !important;
-                padding: 0 !important;
-            }
-            .print-container {
-                box-shadow: none !important;
-                border: none !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                max-width: 100% !important;
-            }
-            input, textarea {
-                border: 1px solid #d1d5db !important;
-                background-color: transparent !important;
-                color: black !important;
-            }
-            textarea {
-                resize: none !important;
-                overflow: hidden !important;
-                /* Ensure no scrollbars print */
-                -ms-overflow-style: none;
-                scrollbar-width: none;
-            }
-            textarea::-webkit-scrollbar {
-                display: none;
-            }
-            /* Adjust page breaks so sections don't cut awkwardly */
-            .section-break {
-                page-break-inside: avoid;
-            }
-        }
-        
-        /* Custom scrollbar for textareas to keep it clean on screen */
-        textarea::-webkit-scrollbar {
-            width: 8px;
-        }
-        textarea::-webkit-scrollbar-track {
-            background: #f1f1f1; 
-        }
-        textarea::-webkit-scrollbar-thumb {
-            background: #cbd5e1; 
-            border-radius: 4px;
-        }
-        textarea::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8; 
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>Sketch Comedy Feedback Form</title>
+  <meta name="description" content="Instructor and writers'-room sketch comedy draft rubric with autosave, saved reviews, Markdown/email export, and print PDF.">
+  <meta name="theme-color" content="#0b0c10">
+  <link rel="icon" type="image/svg+xml" href="icon-192.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="shared-polish.css">
+  <script src="shared-theme.js"></script>
+  <script src="shared-toast.js"></script>
+  <script src="shared-export.js"></script>
+  <script src="shared-pwa.js"></script>
+  <script src="shared-tool-manifest.js"></script>
+  <script src="shared-recent-sessions.js"></script>
+  <script src="shared-commands.js"></script>
+  <script src="shared-command-palette.js"></script>
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --panel: #12151d;
+      --panel-2: #181c27;
+      --field: #0d1016;
+      --line: #272d3b;
+      --text: #f2f3f5;
+      --muted: #9aa4b2;
+      --accent: #fd19c8;
+      --gold: #fae84f;
+      --ok: #4ade80;
+      --danger: #f87171;
+      --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+    [data-wt-theme="light"] {
+      --bg: #f6f3ec;
+      --panel: #ffffff;
+      --panel-2: #f1ece2;
+      --field: #fbfaf7;
+      --line: #d9d2c5;
+      --text: #18181b;
+      --muted: #575e69;
+      --accent: #c9149f;
+      --gold: #a37b00;
+      --ok: #15803d;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 var(--ui);
+      padding-bottom: 64px;
+    }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(10px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .brand small {
+      font: 600 11px/1 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent), var(--gold));
+    }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+    .wrap { max-width: 920px; margin: 24px auto; padding: 0 18px; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+    .toolbar-left { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .save-pill {
+      font: 700 11px/1 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+    }
+    .sheet {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 28px 32px;
+    }
+    .sheet-head {
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      text-align: center;
+    }
+    .sheet-head h1 {
+      margin: 0;
+      font-size: clamp(22px, 3.5vw, 30px);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .sheet-head p { margin: 6px 0 0; color: var(--muted); font-style: italic; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 26px;
+    }
+    .field label {
+      display: block;
+      font: 700 11px/1.2 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .field input, .field textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--field);
+      padding: 9px 11px;
+      line-height: 1.45;
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--accent); }
+    .field textarea { resize: vertical; min-height: 74px; }
+
+    .rubric-section { margin-bottom: 24px; break-inside: avoid; }
+    .section-bar {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 14px;
+      margin-bottom: 14px;
+      font: 700 13px/1.2 var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .section-bar.highlight { border-left-color: var(--gold); }
+    .section-body { display: grid; gap: 14px; padding-left: 8px; }
+    .prompt-help { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field.good label { color: var(--ok); }
+    .field.focus label { color: var(--danger); }
+    .action-row { display: flex; align-items: center; gap: 10px; }
+    .action-num { font: 700 14px var(--mono); color: var(--accent); width: 20px; }
+
+    .saved-panel {
+      margin-top: 20px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .saved-panel h2 {
+      margin: 0 0 10px;
+      font: 700 12px/1 var(--mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .saved-list { display: grid; gap: 8px; }
+    .saved-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+    }
+    .saved-item strong { display: block; font-size: 14px; }
+    .saved-item span { font-size: 12px; color: var(--muted); }
+    .saved-actions { display: flex; gap: 6px; }
+    .empty-msg { color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 780px) {
+      .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+      .sheet { padding: 18px; }
+      .brand small { display: none; }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #111 !important; padding: 0 !important; }
+      .wrap { max-width: 100%; margin: 0; padding: 0; }
+      .sheet { border: none; border-radius: 0; padding: 0; background: #fff !important; }
+      .section-bar { background: #f3f4f6 !important; color: #111 !important; border: 1px solid #d1d5db !important; border-left: 4px solid #111 !important; }
+      .field input, .field textarea { background: #fff !important; color: #111 !important; border: 1px solid #cbd5e1 !important; overflow: hidden !important; resize: none !important; }
+      .prompt-help, .field label { color: #374151 !important; }
+    }
+  </style>
 </head>
-<body class="bg-gray-100 text-gray-800 font-sans p-4 sm:p-8">
+<body>
+  <header class="topbar no-print">
+    <a class="brand" href="index.html">
+      <span class="dot"></span>
+      <span>Feedback Form</span>
+      <small>Sketch Comedy Rubric</small>
+    </a>
+    <div class="top-actions">
+      <a class="btn" href="index.html">Suite home</a>
+      <button id="import-courius-btn" class="btn" type="button" title="Pull title and author from your active Courius script">Import from Courius</button>
+      <button id="theme-btn" class="btn" type="button" aria-label="Toggle theme">◐</button>
+    </div>
+  </header>
 
-    <!-- Action Bar -->
-    <div class="max-w-4xl mx-auto mb-6 no-print flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-4 rounded-lg shadow-sm border border-gray-200 gap-4">
-        <div>
-            <h2 class="text-lg font-semibold text-gray-700">Instructor Tools</h2>
-            <p class="text-sm text-gray-500">Fill out the form below, then click to save or print.</p>
-        </div>
-        <div class="flex gap-3 w-full sm:w-auto">
-            <button type="button" onclick="clearForm()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-2 px-4 rounded-md transition duration-150 ease-in-out shadow-sm flex-1 sm:flex-none text-center">
-                Clear Form
-            </button>
-            <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-md transition duration-150 ease-in-out shadow-sm flex items-center justify-center gap-2 flex-1 sm:flex-none">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                </svg>
-                Save as PDF
-            </button>
-        </div>
+  <main class="wrap">
+    <div class="toolbar no-print">
+      <div class="toolbar-left">
+        <button id="save-archive-btn" class="btn" type="button">Save to Archive</button>
+        <button id="copy-md-btn" class="btn" type="button">Copy Markdown</button>
+        <button id="email-btn" class="btn" type="button">Gmail / Email</button>
+        <button id="print-btn" class="btn primary" type="button">Print / Save PDF</button>
+        <button id="clear-btn" class="btn danger" type="button">Clear Form</button>
+      </div>
+      <span id="save-status" class="save-pill">Autosaved locally</span>
     </div>
 
-    <!-- Main Form Container -->
-    <div class="max-w-4xl mx-auto bg-white p-8 sm:p-12 rounded-lg shadow-md border border-gray-200 print-container">
-        
-        <!-- Header -->
-        <div class="border-b-2 border-gray-800 pb-6 mb-8 text-center">
-            <h1 class="text-3xl font-bold uppercase tracking-wider text-gray-900">Sketch Comedy Draft Feedback</h1>
-            <p class="text-gray-500 mt-2 italic">Instructor Evaluation & Notes</p>
+    <div class="sheet">
+      <div class="sheet-head">
+        <h1>Sketch Comedy Draft Feedback</h1>
+        <p>Instructor &amp; Writers' Room Evaluation Notes</p>
+      </div>
+
+      <form id="feedbackForm" onsubmit="event.preventDefault();">
+        <div class="meta-grid">
+          <div class="field">
+            <label for="studentName">Writer / Student</label>
+            <input type="text" id="studentName" placeholder="Enter name...">
+          </div>
+          <div class="field">
+            <label for="sketchTitle">Sketch Title</label>
+            <input type="text" id="sketchTitle" placeholder="Enter title...">
+          </div>
+          <div class="field">
+            <label for="draftNumber">Draft</label>
+            <input type="text" id="draftNumber" placeholder="e.g., Draft 1, Table Read">
+          </div>
+          <div class="field">
+            <label for="feedbackDate">Date</label>
+            <input type="date" id="feedbackDate">
+          </div>
         </div>
 
-        <form id="feedbackForm" onsubmit="event.preventDefault();">
-            <!-- Meta Information -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 mb-10 section-break">
-                <div>
-                    <label for="studentName" class="block text-sm font-bold text-gray-700 uppercase mb-1">Student Name</label>
-                    <input type="text" id="studentName" class="w-full border-b-2 border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Enter name...">
-                </div>
-                <div>
-                    <label for="sketchTitle" class="block text-sm font-bold text-gray-700 uppercase mb-1">Sketch Title</label>
-                    <input type="text" id="sketchTitle" class="w-full border-b-2 border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Enter title...">
-                </div>
-                <div>
-                    <label for="draftNumber" class="block text-sm font-bold text-gray-700 uppercase mb-1">Draft Number</label>
-                    <input type="text" id="draftNumber" class="w-full border-b-2 border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="e.g., Draft 1, Final">
-                </div>
-                <div>
-                    <label for="feedbackDate" class="block text-sm font-bold text-gray-700 uppercase mb-1">Date</label>
-                    <input type="date" id="feedbackDate" class="w-full border-b-2 border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors text-gray-600">
-                </div>
+        <section class="rubric-section">
+          <div class="section-bar">1. The Core</div>
+          <div class="section-body">
+            <div class="field">
+              <label for="thePremise">The Premise &amp; Base Reality</label>
+              <p class="prompt-help">Is the base reality established quickly and clearly within the first half-page?</p>
+              <textarea id="thePremise" rows="3" placeholder="Notes on base reality and setup..."></textarea>
             </div>
-
-            <!-- 1. The Core -->
-            <div class="mb-8 section-break">
-                <div class="bg-gray-800 text-white px-4 py-2 mb-4">
-                    <h2 class="text-lg font-bold uppercase tracking-wide">1. The Core</h2>
-                </div>
-                <div class="space-y-4 pl-2 border-l-4 border-gray-200 ml-2">
-                    <div>
-                        <label for="thePremise" class="block text-sm font-semibold text-gray-800 mb-1">The Premise</label>
-                        <p class="text-xs text-gray-500 mb-2">Is the base reality established quickly and clearly within the first few pages?</p>
-                        <textarea id="thePremise" rows="3" class="w-full border border-gray-300 rounded bg-gray-50 p-3 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Notes on the premise..."></textarea>
-                    </div>
-                    <div>
-                        <label for="theGame" class="block text-sm font-semibold text-gray-800 mb-1">The Game</label>
-                        <p class="text-xs text-gray-500 mb-2">What is the central unusual thing? Is the comedic pattern clear, focused, and easy to follow?</p>
-                        <textarea id="theGame" rows="3" class="w-full border border-gray-300 rounded bg-gray-50 p-3 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Notes on the game..."></textarea>
-                    </div>
-                </div>
+            <div class="field">
+              <label for="theGame">The Game</label>
+              <p class="prompt-help">What is the central unusual thing? Is the comedic pattern clear, focused, and easy to follow?</p>
+              <textarea id="theGame" rows="3" placeholder="Notes on the game..."></textarea>
             </div>
+          </div>
+        </section>
 
-            <!-- 2. Structure & Escalation -->
-            <div class="mb-8 section-break">
-                <div class="bg-gray-800 text-white px-4 py-2 mb-4">
-                    <h2 class="text-lg font-bold uppercase tracking-wide">2. Structure & Escalation</h2>
-                </div>
-                <div class="space-y-4 pl-2 border-l-4 border-gray-200 ml-2">
-                    <div>
-                        <label for="beatsPacing" class="block text-sm font-semibold text-gray-800 mb-1">Beats & Pacing</label>
-                        <p class="text-xs text-gray-500 mb-2">Are the comedic beats distinct? Do they hit at the right times without dragging?</p>
-                        <textarea id="beatsPacing" rows="2" class="w-full border border-gray-300 rounded bg-gray-50 p-3 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Notes on beats..."></textarea>
-                    </div>
-                    <div>
-                        <label for="heightening" class="block text-sm font-semibold text-gray-800 mb-1">Heightening</label>
-                        <p class="text-xs text-gray-500 mb-2">Does the sketch escalate properly? Does the game get bigger or raise the stakes with each beat?</p>
-                        <textarea id="heightening" rows="2" class="w-full border border-gray-300 rounded bg-gray-50 p-3 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Notes on heightening..."></textarea>
-                    </div>
-                    <div>
-                        <label for="theButton" class="block text-sm font-semibold text-gray-800 mb-1">The Button (Ending)</label>
-                        <p class="text-xs text-gray-500 mb-2">Does the sketch end on a strong, definitive laugh or a sharp conceptual out?</p>
-                        <textarea id="theButton" rows="2" class="w-full border border-gray-300 rounded bg-gray-50 p-3 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Notes on the button..."></textarea>
-                    </div>
-                </div>
+        <section class="rubric-section">
+          <div class="section-bar">2. Structure &amp; Escalation</div>
+          <div class="section-body">
+            <div class="field">
+              <label for="beatsPacing">Beats &amp; Pacing</label>
+              <p class="prompt-help">Are the comedic beats distinct? Do they hit at the right times without dragging?</p>
+              <textarea id="beatsPacing" rows="2" placeholder="Notes on beats and pacing..."></textarea>
             </div>
-
-            <!-- 3. Characters & Dialogue -->
-            <div class="mb-8 section-break">
-                <div class="bg-gray-800 text-white px-4 py-2 mb-4">
-                    <h2 class="text-lg font-bold uppercase tracking-wide">3. Characters & Dialogue</h2>
-                </div>
-                <div class="space-y-4 pl-2 border-l-4 border-gray-200 ml-2">
-                    <div>
-                        <label for="povDynamic" class="block text-sm font-semibold text-gray-800 mb-1">Point of View & Dynamic</label>
-                        <p class="text-xs text-gray-500 mb-2">Do characters have clear perspectives? Is the straight man/absurd character dynamic working effectively?</p>
-                        <textarea id="povDynamic" rows="3" class="w-full border border-gray-300 rounded bg-gray-50 p-3 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Notes on characters..."></textarea>
-                    </div>
-                    <div>
-                        <label for="dialogueEfficiency" class="block text-sm font-semibold text-gray-800 mb-1">Dialogue Efficiency</label>
-                        <p class="text-xs text-gray-500 mb-2">Is the dialogue tight? Are there unnecessary lines getting in the way of jokes?</p>
-                        <textarea id="dialogueEfficiency" rows="2" class="w-full border border-gray-300 rounded bg-gray-50 p-3 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Notes on dialogue..."></textarea>
-                    </div>
-                </div>
+            <div class="field">
+              <label for="heightening">Heightening</label>
+              <p class="prompt-help">Does the sketch escalate properly? Does the game get bigger or raise the stakes with each beat?</p>
+              <textarea id="heightening" rows="2" placeholder="Notes on heightening..."></textarea>
             </div>
-
-            <!-- 4. Mechanics & Formatting -->
-            <div class="mb-8 section-break">
-                <div class="bg-gray-800 text-white px-4 py-2 mb-4">
-                    <h2 class="text-lg font-bold uppercase tracking-wide">4. Mechanics & Formatting</h2>
-                </div>
-                <div class="pl-2 border-l-4 border-gray-200 ml-2">
-                    <label for="mechanicsFormatting" class="block text-sm font-semibold text-gray-800 mb-1">Formatting & Action Lines</label>
-                    <p class="text-xs text-gray-500 mb-2">Does it follow standard formatting rules? Are stage directions clear and easy to shoot/stage?</p>
-                    <textarea id="mechanicsFormatting" rows="2" class="w-full border border-gray-300 rounded bg-gray-50 p-3 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Notes on formatting..."></textarea>
-                </div>
+            <div class="field">
+              <label for="theButton">The Button (Ending)</label>
+              <p class="prompt-help">Does the sketch end on a strong, definitive laugh or a sharp conceptual out?</p>
+              <textarea id="theButton" rows="2" placeholder="Notes on the button..."></textarea>
             </div>
+          </div>
+        </section>
 
-            <!-- 5. Overall Impressions -->
-            <div class="mb-8 section-break">
-                <div class="bg-blue-600 text-white px-4 py-2 mb-4">
-                    <h2 class="text-lg font-bold uppercase tracking-wide">5. Overall Impressions</h2>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pl-2 border-l-4 border-blue-200 ml-2">
-                    <div>
-                        <label for="workingBest" class="block text-sm font-bold text-gray-800 mb-1 text-green-700">What's Working Best</label>
-                        <p class="text-xs text-gray-500 mb-2">Highlight the strongest joke, character, or concept.</p>
-                        <textarea id="workingBest" rows="4" class="w-full border border-green-300 rounded bg-green-50 p-3 focus:outline-none focus:border-green-500 focus:bg-white transition-colors" placeholder="Praise and strengths..."></textarea>
-                    </div>
-                    <div>
-                        <label for="needsFocus" class="block text-sm font-bold text-gray-800 mb-1 text-red-700">What Needs Most Focus</label>
-                        <p class="text-xs text-gray-500 mb-2">Identify the main roadblock preventing the sketch's full potential.</p>
-                        <textarea id="needsFocus" rows="4" class="w-full border border-red-300 rounded bg-red-50 p-3 focus:outline-none focus:border-red-500 focus:bg-white transition-colors" placeholder="Constructive criticism..."></textarea>
-                    </div>
-                </div>
+        <section class="rubric-section">
+          <div class="section-bar">3. Characters &amp; Dialogue</div>
+          <div class="section-body">
+            <div class="field">
+              <label for="povDynamic">Point of View &amp; Dynamic</label>
+              <p class="prompt-help">Do characters have clear perspectives? Is the straight man / unusual voice dynamic working?</p>
+              <textarea id="povDynamic" rows="3" placeholder="Notes on characters..."></textarea>
             </div>
-
-            <!-- 6. Action Items -->
-            <div class="mb-4 section-break">
-                <div class="bg-gray-800 text-white px-4 py-2 mb-4">
-                    <h2 class="text-lg font-bold uppercase tracking-wide">6. Action Items for Next Draft</h2>
-                </div>
-                <div class="space-y-3 pl-2 border-l-4 border-gray-200 ml-2">
-                    <div class="flex items-center gap-3">
-                        <label for="actionItem1" class="font-bold text-lg text-gray-400">1.</label>
-                        <input type="text" id="actionItem1" class="flex-1 border-b border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="First goal...">
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <label for="actionItem2" class="font-bold text-lg text-gray-400">2.</label>
-                        <input type="text" id="actionItem2" class="flex-1 border-b border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Second goal...">
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <label for="actionItem3" class="font-bold text-lg text-gray-400">3.</label>
-                        <input type="text" id="actionItem3" class="flex-1 border-b border-gray-300 bg-gray-50 px-3 py-2 focus:outline-none focus:border-blue-500 focus:bg-white transition-colors" placeholder="Third goal...">
-                    </div>
-                </div>
+            <div class="field">
+              <label for="dialogueEfficiency">Dialogue Efficiency</label>
+              <p class="prompt-help">Is the dialogue tight? Are there unnecessary lines getting in the way of jokes?</p>
+              <textarea id="dialogueEfficiency" rows="2" placeholder="Notes on dialogue..."></textarea>
             </div>
+          </div>
+        </section>
 
-        </form>
+        <section class="rubric-section">
+          <div class="section-bar">4. Mechanics &amp; Formatting</div>
+          <div class="section-body">
+            <div class="field">
+              <label for="mechanicsFormatting">Formatting &amp; Action Lines</label>
+              <p class="prompt-help">Does it follow standard screenplay formatting? Are stage directions clear and easy to shoot or stage?</p>
+              <textarea id="mechanicsFormatting" rows="2" placeholder="Notes on formatting..."></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="rubric-section">
+          <div class="section-bar highlight">5. Overall Impressions</div>
+          <div class="section-body two-col">
+            <div class="field good">
+              <label for="workingBest">What's Working Best</label>
+              <p class="prompt-help">Highlight the strongest joke, character, or concept.</p>
+              <textarea id="workingBest" rows="4" placeholder="Praise and strengths..."></textarea>
+            </div>
+            <div class="field focus">
+              <label for="needsFocus">What Needs Most Focus</label>
+              <p class="prompt-help">Identify the main roadblock preventing the sketch's full potential.</p>
+              <textarea id="needsFocus" rows="4" placeholder="Constructive focus areas..."></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="rubric-section">
+          <div class="section-bar">6. Action Items for Next Draft</div>
+          <div class="section-body">
+            <div class="action-row field"><span class="action-num">1.</span><input type="text" id="actionItem1" aria-label="First action item" placeholder="First priority for next draft..."></div>
+            <div class="action-row field"><span class="action-num">2.</span><input type="text" id="actionItem2" aria-label="Second action item" placeholder="Second priority for next draft..."></div>
+            <div class="action-row field"><span class="action-num">3.</span><input type="text" id="actionItem3" aria-label="Third action item" placeholder="Third priority for next draft..."></div>
+          </div>
+        </section>
+      </form>
     </div>
 
-    <script>
-        // Auto-resize textareas
-        const textareas = document.querySelectorAll('textarea');
-        
-        function resizeTextarea(textarea) {
-            textarea.style.height = 'auto';
-            textarea.style.height = (textarea.scrollHeight) + 'px';
+    <section class="saved-panel no-print" aria-label="Saved Feedback Archive">
+      <h2>Saved Feedback Sheets</h2>
+      <div id="saved-list" class="saved-list"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var DRAFT_KEY = 'writingtools_feedback_draft_v1';
+      var ARCHIVE_KEY = 'writingtools_feedback_archive_v1';
+      var FIELD_IDS = [
+        'studentName', 'sketchTitle', 'draftNumber', 'feedbackDate',
+        'thePremise', 'theGame', 'beatsPacing', 'heightening', 'theButton',
+        'povDynamic', 'dialogueEfficiency', 'mechanicsFormatting',
+        'workingBest', 'needsFocus', 'actionItem1', 'actionItem2', 'actionItem3'
+      ];
+
+      function $(id) { return document.getElementById(id); }
+      function notify(msg, type) {
+        if (window.WTToast && typeof window.WTToast.notify === 'function') {
+          window.WTToast.notify(msg, type || 'info');
         }
+      }
 
-        textareas.forEach(textarea => {
-            textarea.addEventListener('input', function() {
-                resizeTextarea(this);
-            });
+      function todayIso() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      }
+
+      function autoGrow(ta) {
+        ta.style.height = 'auto';
+        ta.style.height = (ta.scrollHeight + 2) + 'px';
+      }
+
+      function readForm() {
+        var data = { updatedAt: Date.now() };
+        FIELD_IDS.forEach(function (id) {
+          var el = $(id);
+          data[id] = el ? el.value : '';
         });
+        return data;
+      }
 
-        // Clear form and reset textarea heights
-        function clearForm() {
-            if(confirm("Are you sure you want to clear all feedback?")) {
-                document.getElementById('feedbackForm').reset();
-                textareas.forEach(textarea => {
-                    textarea.style.height = 'auto'; // Reset to default rows attribute height
-                });
-                
-                // Set date to today automatically when cleared
-                document.getElementById('feedbackDate').valueAsDate = new Date();
-            }
+      function writeForm(data) {
+        var src = data && typeof data === 'object' ? data : {};
+        FIELD_IDS.forEach(function (id) {
+          var el = $(id);
+          if (!el) return;
+          el.value = typeof src[id] === 'string' ? src[id] : (id === 'feedbackDate' ? todayIso() : '');
+          if (el.tagName === 'TEXTAREA') autoGrow(el);
+        });
+      }
+
+      function saveDraft() {
+        try {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify(readForm()));
+          $('save-status').textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        } catch (_) {
+          $('save-status').textContent = 'Save failed (storage full)';
         }
+      }
 
-        // Set initial date on load
-        window.onload = function() {
-            document.getElementById('feedbackDate').valueAsDate = new Date();
-        };
-    </script>
+      var saveTimer = null;
+      function queueSave() {
+        $('save-status').textContent = 'Saving...';
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveDraft, 250);
+      }
+
+      function loadArchives() {
+        try {
+          var raw = localStorage.getItem(ARCHIVE_KEY);
+          var parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_) { return []; }
+      }
+
+      function saveArchives(list) {
+        try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(list.slice(0, 60))); } catch (_) {}
+      }
+
+      function buildMarkdown(d) {
+        var lines = [
+          '# Sketch Feedback: ' + (d.sketchTitle || 'Untitled Sketch'),
+          '',
+          '- **Writer:** ' + (d.studentName || '—'),
+          '- **Draft:** ' + (d.draftNumber || '—'),
+          '- **Date:** ' + (d.feedbackDate || todayIso()),
+          ''
+        ];
+        function addBlock(title, value) {
+          if (!String(value || '').trim()) return;
+          lines.push('## ' + title, String(value).trim(), '');
+        }
+        addBlock('The Premise & Base Reality', d.thePremise);
+        addBlock('The Game', d.theGame);
+        addBlock('Beats & Pacing', d.beatsPacing);
+        addBlock('Heightening', d.heightening);
+        addBlock('The Button', d.theButton);
+        addBlock('Point of View & Dynamic', d.povDynamic);
+        addBlock('Dialogue Efficiency', d.dialogueEfficiency);
+        addBlock('Mechanics & Formatting', d.mechanicsFormatting);
+        addBlock("What's Working Best", d.workingBest);
+        addBlock('What Needs Most Focus', d.needsFocus);
+        var items = [d.actionItem1, d.actionItem2, d.actionItem3].map(function (v) { return String(v || '').trim(); }).filter(Boolean);
+        if (items.length) {
+          lines.push('## Action Items for Next Draft');
+          items.forEach(function (it, i) { lines.push((i + 1) + '. ' + it); });
+        }
+        return lines.join('\n').trim() + '\n';
+      }
+
+      function renderArchives() {
+        var list = $('saved-list');
+        var items = loadArchives();
+        list.innerHTML = '';
+        if (!items.length) {
+          var empty = document.createElement('div');
+          empty.className = 'empty-msg';
+          empty.textContent = 'No archived feedback sheets yet. Click "Save to Archive" to store notes for multiple students.';
+          list.appendChild(empty);
+          return;
+        }
+        items.forEach(function (entry) {
+          var row = document.createElement('div');
+          row.className = 'saved-item';
+          var info = document.createElement('div');
+          var title = document.createElement('strong');
+          title.textContent = (entry.sketchTitle || 'Untitled Sketch') + (entry.studentName ? ' — ' + entry.studentName : '');
+          var meta = document.createElement('span');
+          meta.textContent = [entry.draftNumber, entry.feedbackDate].filter(Boolean).join(' · ') || 'Saved sheet';
+          info.appendChild(title);
+          info.appendChild(meta);
+
+          var actions = document.createElement('div');
+          actions.className = 'saved-actions';
+          var loadBtn = document.createElement('button');
+          loadBtn.type = 'button';
+          loadBtn.className = 'btn';
+          loadBtn.textContent = 'Load';
+          loadBtn.onclick = function () {
+            writeForm(entry);
+            saveDraft();
+            notify('Loaded feedback sheet', 'info');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          };
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn danger';
+          delBtn.textContent = 'Delete';
+          delBtn.onclick = function () {
+            if (!confirm('Delete this saved feedback sheet?')) return;
+            saveArchives(loadArchives().filter(function (x) { return x.id !== entry.id; }));
+            renderArchives();
+          };
+          actions.appendChild(loadBtn);
+          actions.appendChild(delBtn);
+
+          row.appendChild(info);
+          row.appendChild(actions);
+          list.appendChild(row);
+        });
+      }
+
+      function importFromCourius() {
+        try {
+          var docs = JSON.parse(localStorage.getItem('writingtools_courius_docs_v1') || '[]');
+          var activeId = localStorage.getItem('writingtools_courius_active_doc_v1') || '';
+          var active = Array.isArray(docs) ? (docs.find(function (d) { return d && d.id === activeId; }) || docs[0]) : null;
+          var html = localStorage.getItem('writingtools_courius_storage') || '';
+          var tmp = document.createElement('div');
+          tmp.innerHTML = html;
+          var tpTitle = tmp.querySelector('.tp-title');
+          var tpAuthor = tmp.querySelector('.tp-author');
+          var title = (tpTitle && tpTitle.textContent.trim() !== 'TITLE' ? tpTitle.textContent.trim() : '') ||
+            (active && active.name) || '';
+          var author = (tpAuthor && tpAuthor.textContent.trim() !== 'Author Name' ? tpAuthor.textContent.trim() : '');
+          if (!title && !author) return notify('No active Courius script found', 'info');
+          if (title) $('sketchTitle').value = title;
+          if (author) $('studentName').value = author;
+          saveDraft();
+          notify('Imported title/writer from Courius', 'success');
+        } catch (_) {
+          notify('Could not read Courius script metadata', 'error');
+        }
+      }
+
+      function copyMarkdown() {
+        var md = buildMarkdown(readForm());
+        if (!navigator.clipboard || !navigator.clipboard.writeText) return notify('Clipboard unavailable', 'error');
+        navigator.clipboard.writeText(md).then(
+          function () { notify('Markdown feedback copied', 'success'); },
+          function () { notify('Copy failed', 'error'); }
+        );
+      }
+
+      function sendEmail() {
+        var data = readForm();
+        var subject = 'Sketch Feedback: ' + (data.sketchTitle || 'Draft Notes');
+        var body = buildMarkdown(data);
+        if (window.WTExport && typeof window.WTExport.openGmailCompose === 'function') {
+          window.WTExport.openGmailCompose({
+            tool: 'FeedbackForm',
+            subject: subject,
+            body: body,
+            copyFullBodyOnTrim: true
+          });
+          return;
+        }
+        window.open('mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body));
+      }
+
+      function applyTheme(mode) {
+        var theme = mode === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-wt-theme', theme);
+        if (window.WTTheme) window.WTTheme.setColorSchemeMeta(theme);
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.content = theme === 'light' ? '#f6f3ec' : '#0b0c10';
+      }
+
+      function toggleTheme() {
+        var next = document.documentElement.getAttribute('data-wt-theme') === 'light' ? 'dark' : 'light';
+        applyTheme(next);
+        try { localStorage.setItem('writingtools_theme', next); } catch (_) {}
+      }
+
+      // Wire events
+      FIELD_IDS.forEach(function (id) {
+        var el = $(id);
+        if (!el) return;
+        el.addEventListener('input', function () {
+          if (el.tagName === 'TEXTAREA') autoGrow(el);
+          queueSave();
+        });
+      });
+
+      $('save-archive-btn').addEventListener('click', function () {
+        var data = readForm();
+        data.id = 'fb_' + Date.now();
+        var list = loadArchives();
+        list.unshift(data);
+        saveArchives(list);
+        renderArchives();
+        notify('Saved feedback sheet to archive', 'success');
+      });
+      $('copy-md-btn').addEventListener('click', copyMarkdown);
+      $('email-btn').addEventListener('click', sendEmail);
+      $('print-btn').addEventListener('click', function () {
+        document.querySelectorAll('textarea').forEach(autoGrow);
+        window.print();
+      });
+      $('clear-btn').addEventListener('click', function () {
+        if (!confirm('Clear all feedback fields? (Saved archive sheets are kept.)')) return;
+        writeForm({ feedbackDate: todayIso() });
+        saveDraft();
+        notify('Form cleared', 'info');
+      });
+      $('import-courius-btn').addEventListener('click', importFromCourius);
+      $('theme-btn').addEventListener('click', toggleTheme);
+
+      window.addEventListener('storage', function (e) {
+        if (e && e.key === 'writingtools_theme' && e.newValue) applyTheme(e.newValue);
+      });
+
+      window.WTToolActions = {
+        exportPrimary: copyMarkdown,
+        toggleTheme: toggleTheme
+      };
+
+      // Boot
+      applyTheme(window.WTTheme ? window.WTTheme.get() : (localStorage.getItem('writingtools_theme') || 'dark'));
+      try {
+        var saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+        if (saved && typeof saved === 'object') writeForm(saved);
+        else $('feedbackDate').value = todayIso();
+      } catch (_) {
+        $('feedbackDate').value = todayIso();
+      }
+      renderArchives();
+    })();
+  </script>
 </body>
 </html>

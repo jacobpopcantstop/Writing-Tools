@@ -36,7 +36,7 @@
   function categoryForTool(tool) {
     if (tool === 'Synax' || tool === 'ThisButThat' || tool === 'Joterie') return 'Ideation';
     if (tool === 'BeatHive') return 'Drafting';
-    if (tool === 'Courius' || tool === 'TextToFDX') return 'Output';
+    if (tool === 'Courius' || tool === 'TextToFDX' || tool === 'FeedbackForm') return 'Output';
     return 'Other';
   }
 
@@ -46,14 +46,19 @@
     try {
       var couriusHtml = localStorage.getItem('writingtools_courius_storage') || '';
       var couriusWords = wordCount(couriusHtml.replace(/<[^>]+>/g, ' '));
-      if (couriusWords > 0) {
-        var couriusUpdatedAt = readMillis('writingtools_courius_updated_at');
+      var docsRaw = localStorage.getItem('writingtools_courius_docs_v1');
+      var docs = docsRaw ? JSON.parse(docsRaw) : [];
+      var activeId = localStorage.getItem('writingtools_courius_active_doc_v1') || '';
+      var activeDoc = Array.isArray(docs) ? (docs.find(function (d) { return d && d.id === activeId; }) || docs[0]) : null;
+      if (couriusWords > 0 || (Array.isArray(docs) && docs.length > 0 && activeDoc)) {
+        var couriusUpdatedAt = readMillis('writingtools_courius_updated_at') || (activeDoc && Number(activeDoc.updatedAt)) || 0;
+        var scriptCount = Array.isArray(docs) && docs.length > 1 ? (' · ' + docs.length + ' scripts') : '';
         out.push({
           id: 'recent-courius',
           tool: 'Courius',
           category: categoryForTool('Courius'),
-          title: 'Courius Script',
-          meta: couriusWords + ' words in screenplay buffer',
+          title: trimTitle((activeDoc && activeDoc.name) || 'Courius Script', 32),
+          meta: couriusWords + ' word' + (couriusWords === 1 ? '' : 's') + scriptCount,
           path: 'Courius.html',
           updatedAt: couriusUpdatedAt,
           updatedLabel: ''
@@ -90,15 +95,18 @@
 
     try {
       var synaxText = localStorage.getItem('writingtools_synax_editor') || '';
+      var synaxPinnedRaw = localStorage.getItem('writingtools_synax_pinned');
+      var synaxPinned = synaxPinnedRaw ? JSON.parse(synaxPinnedRaw) : [];
       var synaxWords = wordCount(synaxText);
-      if (synaxWords > 0) {
+      var pinCount = Array.isArray(synaxPinned) ? synaxPinned.length : 0;
+      if (synaxWords > 0 || pinCount > 0) {
         var synaxUpdatedAt = readMillis('writingtools_synax_updated_at');
         out.push({
           id: 'recent-synax',
           tool: 'Synax',
           category: categoryForTool('Synax'),
           title: 'Synax Idea Canvas',
-          meta: synaxWords + ' words in editor',
+          meta: synaxWords + ' word' + (synaxWords === 1 ? '' : 's') + (pinCount ? (' · ' + pinCount + ' pinned') : ''),
           path: 'Synax.html',
           updatedAt: synaxUpdatedAt,
           updatedLabel: ''
@@ -118,7 +126,7 @@
           tool: 'Joterie',
           category: categoryForTool('Joterie'),
           title: trimTitle(recentArchive.prompt || 'Joterie Harvest', 28),
-          meta: keepCount + ' kept cards',
+          meta: keepCount + ' kept card' + (keepCount === 1 ? '' : 's'),
           path: 'Joterie.html',
           updatedAt: joterieUpdatedAt,
           updatedLabel: ''
@@ -127,20 +135,49 @@
     } catch (_) {}
 
     try {
-      var twistRaw = localStorage.getItem('writingtools_thisbutthat_cache_v1');
+      // Read both active ThisButThat storage keys (cache v2 + history) and legacy key.
+      var twistRaw = localStorage.getItem('thisButThat_cachedTwists_v2') ||
+        localStorage.getItem('writingtools_thisbutthat_cache_v1');
       var batches = twistRaw ? JSON.parse(twistRaw) : [];
-      if (Array.isArray(batches) && batches.length) {
-        var latestBatch = batches[batches.length - 1] || {};
-        var latestTopic = latestBatch.topic && latestBatch.topic.text ? latestBatch.topic.text : 'This But That Session';
-        var twistCount = Array.isArray(latestBatch.twists) ? latestBatch.twists.length : 0;
+      var historyRaw = localStorage.getItem('thisButThatHistory');
+      var historyList = historyRaw ? JSON.parse(historyRaw) : [];
+      var latestBatch = Array.isArray(batches) && batches.length ? batches[batches.length - 1] : null;
+      var latestHist = Array.isArray(historyList) && historyList.length ? historyList[0] : null;
+      var batchTs = latestBatch ? (new Date(latestBatch.timestamp || latestBatch.id || 0).getTime() || 0) : 0;
+      var histTs = latestHist ? (new Date(latestHist.createdAt || latestHist.id || latestHist.date || 0).getTime() || 0) : 0;
+      if (latestBatch || latestHist) {
+        var useHist = latestHist && (!latestBatch || histTs >= batchTs);
+        var topicText = useHist
+          ? (latestHist.prompt && latestHist.prompt.text) || 'This But That Session'
+          : (latestBatch.topic && latestBatch.topic.text) || 'This But That Session';
+        var twistCount = useHist
+          ? (Array.isArray(latestHist.twists) ? latestHist.twists.length : 0)
+          : (Array.isArray(latestBatch.twists) ? latestBatch.twists.length : 0);
         out.push({
           id: 'recent-thisbutthat',
           tool: 'ThisButThat',
           category: categoryForTool('ThisButThat'),
-          title: trimTitle(latestTopic, 28),
-          meta: twistCount + ' twists cached',
+          title: trimTitle(topicText, 28),
+          meta: twistCount + ' twist' + (twistCount === 1 ? '' : 's') + (Array.isArray(historyList) && historyList.length ? (' · ' + historyList.length + ' saved') : ''),
           path: 'ThisButThat.html',
-          updatedAt: new Date(latestBatch.timestamp || 0).getTime() || 0,
+          updatedAt: useHist ? histTs : batchTs,
+          updatedLabel: ''
+        });
+      }
+    } catch (_) {}
+
+    try {
+      var fbRaw = localStorage.getItem('writingtools_feedback_draft_v1');
+      var fb = fbRaw ? JSON.parse(fbRaw) : null;
+      if (fb && typeof fb === 'object' && (fb.sketchTitle || fb.studentName || fb.thePremise || fb.theGame)) {
+        out.push({
+          id: 'recent-feedbackform',
+          tool: 'FeedbackForm',
+          category: categoryForTool('FeedbackForm'),
+          title: trimTitle(fb.sketchTitle || fb.studentName || 'Draft Feedback', 28),
+          meta: (fb.studentName ? fb.studentName + ' · ' : '') + (fb.draftNumber || 'Feedback notes'),
+          path: 'FeedbackForm.html',
+          updatedAt: Number(fb.updatedAt) || 0,
           updatedLabel: ''
         });
       }

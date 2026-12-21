@@ -154,3 +154,83 @@ test('extractElements keeps the dual group id', () => {
   const els = WT.extractElements([{ className: 'character', text: 'BOB', dual: 2 }, { className: 'action', text: 'x' }]);
   assert.deepStrictEqual(els, [{ type: 'character', text: 'BOB', dual: 2 }, { type: 'action', text: 'x' }]);
 });
+
+test('buildFdx writes TitlePage contact info when provided', () => {
+  const fdx = WT.buildFdx({
+    title: 'Sketch', author: 'Jacob', contact: 'jacob@dadskeleton.com\n555-0100',
+    elements: [{ type: 'action', text: 'Fade in.' }]
+  });
+  assert.ok(fdx.includes('<Paragraph Alignment="Left"><Text>jacob@dadskeleton.com</Text></Paragraph>'));
+  assert.ok(fdx.includes('<Paragraph Alignment="Left"><Text>555-0100</Text></Paragraph>'));
+});
+
+test('buildRtf writes dual dialogue as a two-column RTF table', () => {
+  const rtf = WT.buildRtf({
+    elements: [
+      { type: 'character', text: 'BOB', dual: 1 },
+      { type: 'dialogue', text: 'Left!', dual: 1 },
+      { type: 'character', text: 'SUE', dual: 1 },
+      { type: 'dialogue', text: 'Right!', dual: 1 }
+    ]
+  });
+  assert.ok(rtf.includes('\\trowd\\trgaph180\\trleft0\\cellx4320\\cellx8640'));
+  assert.ok(rtf.includes('BOB\\par'));
+  assert.ok(rtf.includes('SUE\\par'));
+  assert.ok(rtf.includes('\\cell\\row'));
+});
+
+test('buildFountain and parseFountain round-trip title page, dialogue, and dual dialogue', () => {
+  const doc = {
+    title: 'Trailer Dentist',
+    author: 'Jacob',
+    contact: 'jacob@dadskeleton.com',
+    elements: [
+      { type: 'scene-heading', text: 'INT. DENTIST OFFICE - DAY' },
+      { type: 'action', text: 'Dr. Vance snaps on latex gloves.' },
+      { type: 'character', text: 'DR. VANCE', dual: 1 },
+      { type: 'dialogue', text: 'Open wide.', dual: 1 },
+      { type: 'character', text: 'PATIENT', dual: 1 },
+      { type: 'parenthetical', text: '(muffled)', dual: 1 },
+      { type: 'dialogue', text: 'Wait!', dual: 1 },
+      { type: 'transition', text: 'CUT TO:' }
+    ]
+  };
+  const fountain = WT.buildFountain(doc);
+  assert.ok(fountain.includes('Title: Trailer Dentist'));
+  assert.ok(fountain.includes('PATIENT ^'));
+  const parsed = WT.parseFountain(fountain);
+  assert.strictEqual(parsed.title, 'Trailer Dentist');
+  assert.strictEqual(parsed.author, 'Jacob');
+  assert.strictEqual(parsed.contact, 'jacob@dadskeleton.com');
+  assert.strictEqual(parsed.elements.length, 8);
+  assert.strictEqual(parsed.elements[2].dual, parsed.elements[4].dual);
+  assert.strictEqual(parsed.elements[6].dual, parsed.elements[4].dual);
+});
+
+test('analyzeScript computes cast counts, scenes, words, and runtime', () => {
+  const stats = WT.analyzeScript([
+    { type: 'scene-heading', text: 'INT. BAR - NIGHT' },
+    { type: 'action', text: 'Two friends argue.' },
+    { type: 'character', text: 'MIKE' },
+    { type: 'dialogue', text: 'This is a normal bar.' },
+    { type: 'character', text: 'MIKE (CONT\'D)' },
+    { type: 'dialogue', text: 'Nothing weird here.' },
+    { type: 'character', text: 'SUE' },
+    { type: 'dialogue', text: 'You brought a horse.' }
+  ]);
+  assert.strictEqual(stats.scenes, 1);
+  assert.strictEqual(stats.cast.length, 2);
+  assert.strictEqual(stats.cast[0].name, 'MIKE');
+  assert.strictEqual(stats.cast[0].lines, 2);
+  assert.strictEqual(stats.cast[1].name, 'SUE');
+  assert.ok(stats.estSeconds > 0);
+});
+
+test('buildCritiquePrompt includes rubric and Fountain script', () => {
+  const prompt = WT.buildCritiquePrompt({
+    title: 'Horse Boss',
+    elements: [{ type: 'scene-heading', text: 'INT. OFFICE - DAY' }]
+  });
+  assert.ok(prompt.includes('The Game'));
+  assert.ok(prompt.includes('INT. OFFICE - DAY'));
+});
