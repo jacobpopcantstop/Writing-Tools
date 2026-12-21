@@ -8,14 +8,14 @@ test('rtfPrefix: scene heading is flush left with space before and after', () =>
 test('rtfPrefix: action is left-aligned, flush', () => {
   assert.strictEqual(WT.rtfPrefix('action'), '\\pard\\sa240\\sb0\\li0\\ri0\\ql ');
 });
-test('rtfPrefix: character is indented 2.2in with no blank line before its dialogue', () => {
-  assert.strictEqual(WT.rtfPrefix('character'), '\\pard\\sa0\\sb0\\li3168\\ri0\\ql\\keepn ');
+test('rtfPrefix: character is indented 2in with no blank line before its dialogue', () => {
+  assert.strictEqual(WT.rtfPrefix('character'), '\\pard\\sa0\\sb0\\li2880\\ri0\\ql\\keepn ');
 });
-test('rtfPrefix: dialogue li1584 ri2304', () => {
-  assert.strictEqual(WT.rtfPrefix('dialogue'), '\\pard\\sa240\\sb0\\li1584\\ri2304\\ql ');
+test('rtfPrefix: dialogue li1440 ri2160', () => {
+  assert.strictEqual(WT.rtfPrefix('dialogue'), '\\pard\\sa240\\sb0\\li1440\\ri2160\\ql ');
 });
-test('rtfPrefix: parenthetical li2304 ri2736, not italic', () => {
-  assert.strictEqual(WT.rtfPrefix('parenthetical'), '\\pard\\sa0\\sb0\\li2304\\ri2736\\ql\\keepn ');
+test('rtfPrefix: parenthetical li2160 ri2880, not italic', () => {
+  assert.strictEqual(WT.rtfPrefix('parenthetical'), '\\pard\\sa0\\sb0\\li2160\\ri2880\\ql\\keepn ');
 });
 test('rtfPrefix: transition right-aligned, flush', () => {
   assert.strictEqual(WT.rtfPrefix('transition'), '\\pard\\sa240\\sb0\\li0\\ri0\\qr ');
@@ -80,7 +80,7 @@ test('buildRtf: 12pt Courier, types formatted', () => {
   assert.ok(rtf.includes('\\fs24'));
   assert.ok(!rtf.includes('\\fs32'));
   assert.ok(!rtf.includes('\\fs20'));
-  assert.ok(rtf.includes('\\li3168'));
+  assert.ok(rtf.includes('\\li2880'));
   assert.ok(rtf.includes('INT. ROOM - DAY'));
   assert.ok(rtf.trim().endsWith('}'));
 });
@@ -153,4 +153,135 @@ test('buildFdx wraps a dual-dialogue group in a DualDialogue paragraph', () => {
 test('extractElements keeps the dual group id', () => {
   const els = WT.extractElements([{ className: 'character', text: 'BOB', dual: 2 }, { className: 'action', text: 'x' }]);
   assert.deepStrictEqual(els, [{ type: 'character', text: 'BOB', dual: 2 }, { type: 'action', text: 'x' }]);
+});
+
+test('buildFdx writes TitlePage contact info when provided', () => {
+  const fdx = WT.buildFdx({
+    title: 'Sketch', author: 'Jacob', contact: 'jacob@dadskeleton.com\n555-0100',
+    elements: [{ type: 'action', text: 'Fade in.' }]
+  });
+  assert.ok(fdx.includes('<Paragraph Alignment="Left"><Text>jacob@dadskeleton.com</Text></Paragraph>'));
+  assert.ok(fdx.includes('<Paragraph Alignment="Left"><Text>555-0100</Text></Paragraph>'));
+});
+
+test('buildRtf writes dual dialogue as a two-column RTF table', () => {
+  const rtf = WT.buildRtf({
+    elements: [
+      { type: 'character', text: 'BOB', dual: 1 },
+      { type: 'dialogue', text: 'Left!', dual: 1 },
+      { type: 'character', text: 'SUE', dual: 1 },
+      { type: 'dialogue', text: 'Right!', dual: 1 }
+    ]
+  });
+  assert.ok(rtf.includes('\\trowd\\trgaph180\\trleft0\\cellx4320\\cellx8640'));
+  assert.ok(rtf.includes('BOB\\par'));
+  assert.ok(rtf.includes('SUE\\par'));
+  assert.ok(rtf.includes('\\cell\\row'));
+});
+
+test('buildFountain and parseFountain round-trip title page, dialogue, and dual dialogue', () => {
+  const doc = {
+    title: 'Trailer Dentist',
+    author: 'Jacob',
+    contact: 'jacob@dadskeleton.com',
+    elements: [
+      { type: 'scene-heading', text: 'INT. DENTIST OFFICE - DAY' },
+      { type: 'action', text: 'Dr. Vance snaps on latex gloves.' },
+      { type: 'character', text: 'DR. VANCE', dual: 1 },
+      { type: 'dialogue', text: 'Open wide.', dual: 1 },
+      { type: 'character', text: 'PATIENT', dual: 1 },
+      { type: 'parenthetical', text: '(muffled)', dual: 1 },
+      { type: 'dialogue', text: 'Wait!', dual: 1 },
+      { type: 'transition', text: 'CUT TO:' }
+    ]
+  };
+  const fountain = WT.buildFountain(doc);
+  assert.ok(fountain.includes('Title: Trailer Dentist'));
+  assert.ok(fountain.includes('PATIENT ^'));
+  const parsed = WT.parseFountain(fountain);
+  assert.strictEqual(parsed.title, 'Trailer Dentist');
+  assert.strictEqual(parsed.author, 'Jacob');
+  assert.strictEqual(parsed.contact, 'jacob@dadskeleton.com');
+  assert.strictEqual(parsed.elements.length, 8);
+  assert.strictEqual(parsed.elements[2].dual, parsed.elements[4].dual);
+  assert.strictEqual(parsed.elements[6].dual, parsed.elements[4].dual);
+});
+
+test('analyzeScript computes cast counts, scenes, words, and runtime', () => {
+  const stats = WT.analyzeScript([
+    { type: 'scene-heading', text: 'INT. BAR - NIGHT' },
+    { type: 'action', text: 'Two friends argue.' },
+    { type: 'character', text: 'MIKE' },
+    { type: 'dialogue', text: 'This is a normal bar.' },
+    { type: 'character', text: 'MIKE (CONT\'D)' },
+    { type: 'dialogue', text: 'Nothing weird here.' },
+    { type: 'character', text: 'SUE' },
+    { type: 'dialogue', text: 'You brought a horse.' }
+  ]);
+  assert.strictEqual(stats.scenes, 1);
+  assert.strictEqual(stats.cast.length, 2);
+  assert.strictEqual(stats.cast[0].name, 'MIKE');
+  assert.strictEqual(stats.cast[0].lines, 2);
+  assert.strictEqual(stats.cast[1].name, 'SUE');
+  assert.ok(stats.estSeconds > 0);
+});
+
+test('buildCritiquePrompt includes rubric and Fountain script', () => {
+  const prompt = WT.buildCritiquePrompt({
+    title: 'Horse Boss',
+    elements: [{ type: 'scene-heading', text: 'INT. OFFICE - DAY' }]
+  });
+  assert.ok(prompt.includes('The Game'));
+  assert.ok(prompt.includes('INT. OFFICE - DAY'));
+});
+
+test('styled runs reach FDX, RTF and Fountain', () => {
+  const doc = { elements: [{ type: 'action', text: 'He really means it.', runs: [{ text: 'He ' }, { text: 'really', b: true, i: true }, { text: ' means it.' }] }] };
+  assert.ok(WT.buildFdx(doc).includes('<Text>He </Text><Text Style="Bold+Italic">really</Text><Text> means it.</Text>'));
+  assert.ok(WT.buildRtf(doc).includes('He {\\b\\i really} means it.'));
+  const f = WT.buildFountain(doc);
+  assert.ok(f.includes('He ***really*** means it.'));
+  assert.deepStrictEqual(WT.parseFountain(f).elements[0].runs.map((r) => [r.text, r.b, r.i]), [['He ', false, false], ['really', true, true], [' means it.', false, false]]);
+});
+test('literal asterisks and underscores survive Fountain', () => {
+  const text = 'File_name is 5 * 3 * 2.';
+  const back = WT.parseFountain(WT.buildFountain({ elements: [{ type: 'action', text }] }));
+  assert.strictEqual(back.elements[0].text, text);
+  assert.ok(!back.elements[0].runs);
+});
+test('Fountain keeps scene numbers, synopses, notes, shots and acts', () => {
+  const els = [
+    { type: 'act', text: 'ACT ONE' },
+    { type: 'scene-heading', text: 'INT. BAR - DAY', num: '12A', syn: 'Bob loses the bet.' },
+    { type: 'shot', text: 'CLOSE ON THE CHIP' },
+    { type: 'action', text: 'Bob sits.', note: 'Funnier if standing?', noteColor: 'yellow' },
+    { type: 'character', text: 'MR. O\u2019NEIL' }, { type: 'dialogue', text: 'No.' }
+  ];
+  const back = WT.parseFountain(WT.buildFountain({ elements: els })).elements;
+  assert.deepStrictEqual(back, els);
+});
+test('buildFdx writes scene numbers, synopses, notes and revision ids', () => {
+  const fdx = WT.buildFdx({ elements: [
+    { type: 'scene-heading', text: 'INT. BAR - DAY', num: '4', syn: 'A & B', color: 'blue', length: '2/8', page: '1' },
+    { type: 'action', text: 'The red door.', note: 'Why red?', noteColor: 'pink', rev: 1, revRanges: [[4, 7]] }
+  ] });
+  assert.ok(fdx.includes('<Paragraph Number="4" Type="Scene Heading"><SceneProperties Color="#6060A5A5FAFA" Length="2/8" Page="1" Title=""><Summary>'));
+  assert.ok(fdx.includes('<Text>The </Text><Text RevisionID="1">red</Text><Text> door.</Text>'));
+  assert.ok(fdx.includes('<ScriptNote Color="#FBFBCFCFE8E8"'));
+  assert.ok(fdx.includes('<Revisions ActiveSet="1"'));
+});
+test('extractElements knows shots and acts and carries extras', () => {
+  assert.deepStrictEqual(WT.extractElements([{ className: 'shot', text: 'CU', num: '' }, { className: 'act', text: 'ACT ONE' }, { className: 'scene-heading', text: 'INT. X', num: '3' }]),
+    [{ type: 'shot', text: 'CU' }, { type: 'act', text: 'ACT ONE' }, { type: 'scene-heading', text: 'INT. X', num: '3' }]);
+});
+
+test('a forced page break survives Fountain and reaches FDX and RTF', () => {
+  const doc = { elements: [
+    { type: 'scene-heading', text: 'INT. A - DAY' }, { type: 'action', text: 'One.' },
+    { type: 'scene-heading', text: 'INT. B - DAY', pageBreak: true }, { type: 'action', text: 'Two.' }
+  ] };
+  const back = WT.parseFountain(WT.buildFountain(doc));
+  assert.deepEqual(back.elements.map((e) => !!e.pageBreak), [false, false, true, false]);
+  assert.match(WT.buildFdx(doc), /StartsNewPage="Yes"/);
+  assert.match(WT.buildRtf(doc), /\\pagebb /);
 });

@@ -1,4 +1,4 @@
-const WT_CACHE_NAME = 'writingtools-static-v10';
+const WT_CACHE_NAME = 'writingtools-static-v13';
 const WT_CORE_ASSETS = [
   './',
   './index.html',
@@ -7,20 +7,49 @@ const WT_CORE_ASSETS = [
   './Joterie.html',
   './BeatHive.html',
   './Courius.html',
-  './TextToFDX.html',
+  './FeedbackForm.html',
+  './shared-theme.js',
   './shared-toast.js',
   './shared-courius.js',
   './beathive-core.js',
+  './courius.css',
+  './courius-layout.js',
   './courius-format.js',
-  './text-fdx-format.js',
+  './courius-pdf.js',
+  './courius-pdf-import.js',
+  './courius-drafts.js',
+  './courius-store.js',
+  './courius-editor.js',
+  './courius-app.js',
+  './courius-pro.js',
   './shared-export.js',
   './shared-recent-sessions.js',
   './shared-tool-manifest.js',
   './shared-commands.js',
   './shared-command-palette.js',
   './shared-pwa.js',
-  './shared-design.css',
+  './shared-embed.js',
+  './shared-icons.js',
+  './shared-fonts.css',
   './shared-polish.css',
+  './joterie.css',
+  './thisbutthat.css',
+  './fonts/inter-latin-wght-normal.woff2',
+  './fonts/inter-latin-ext-wght-normal.woff2',
+  './fonts/newsreader-latin-wght-italic.woff2',
+  './fonts/newsreader-latin-ext-wght-italic.woff2',
+  './fonts/courier-prime-latin-400-normal.woff2',
+  './fonts/courier-prime-latin-400-italic.woff2',
+  './fonts/courier-prime-latin-700-normal.woff2',
+  './fonts/courier-prime-latin-700-italic.woff2',
+  './fonts/courier-prime-latin-ext-400-normal.woff2',
+  './fonts/courier-prime-latin-ext-400-italic.woff2',
+  './fonts/courier-prime-latin-ext-700-normal.woff2',
+  './fonts/courier-prime-latin-ext-700-italic.woff2',
+  './fonts/CourierPrime-Regular.ttf',
+  './fonts/CourierPrime-Bold.ttf',
+  './fonts/CourierPrime-Italic.ttf',
+  './fonts/CourierPrime-BoldItalic.ttf',
   './manifest.webmanifest',
   './icon-192.svg',
   './icon-512.svg'
@@ -28,7 +57,8 @@ const WT_CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(WT_CACHE_NAME).then((cache) => cache.addAll(WT_CORE_ASSETS)).then(() => self.skipWaiting())
+    // "reload" skips the browser's HTTP cache, so an update never stores old files.
+    caches.open(WT_CACHE_NAME).then((cache) => cache.addAll(WT_CORE_ASSETS.map((url) => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting())
   );
 });
 
@@ -46,34 +76,33 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  const save = (response) => {
+    if (response && response.status === 200 && response.type === 'basic') {
+      const copy = response.clone();
+      caches.open(WT_CACHE_NAME).then((cache) => cache.put(request, copy));
+    }
+    return response;
+  };
+
+  // Pages, scripts and styles come from the network first. They depend on each
+  // other, so a new page must never meet an old script. Offline uses the cache.
   const accept = request.headers.get('accept') || '';
   const isNavigation = request.mode === 'navigate' || accept.includes('text/html');
-
-  if (isNavigation) {
+  if (isNavigation || /\.(?:m?js|css)$/.test(url.pathname)) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(WT_CACHE_NAME).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
+      fetch(request).then(save).catch(() =>
+        // "?embed=1" and similar are the same page.
+        caches.match(request, { ignoreSearch: true }).then((cached) =>
+          cached || (isNavigation ? caches.match('./index.html') : Response.error())))
     );
     return;
   }
 
+  // Fonts and icons rarely change: cache first, refresh in the background.
   event.respondWith(
     caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(WT_CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
+      const network = fetch(request).then(save).catch(() => cached || Response.error());
+      return cached || network;
     })
   );
 });

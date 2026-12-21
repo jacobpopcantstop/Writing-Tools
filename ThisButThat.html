@@ -3,28 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="color-scheme" content="dark light">
+    <link rel="stylesheet" href="shared-fonts.css">
     <link rel="stylesheet" href="shared-polish.css">
     <title>This But That</title>
-    <meta name="description" content="A Wikipedia trending-topics puller with a built-in notepad.">
+    <meta name="description" content="Twist trending Wikipedia topics or your own premises: this, but that.">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23fd19c8'/><text x='50' y='68' font-size='50' font-weight='bold' fill='white' text-anchor='middle'>?</text></svg>">
     <link rel="manifest" href="manifest.webmanifest">
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
     
     <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@0.263.0"></script>
+    <script src="shared-icons.js"></script>
+    <script src="shared-theme.js"></script>
     <script src="shared-toast.js"></script>
     <script src="beathive-core.js"></script>
     <script src="shared-pwa.js"></script>
     <script src="shared-export.js"></script>
     <script src="shared-tool-manifest.js"></script>
     <script src="shared-recent-sessions.js"></script>
+    <script src="shared-embed.js"></script>
     <script src="shared-commands.js"></script>
     <script src="shared-command-palette.js"></script>
 
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
 
     <style>
         body {
@@ -33,6 +33,12 @@
             -webkit-text-size-adjust: 100%;
         }
         
+:root { --purple: 142 38 138; }
+        .dark { --purple: 218 112 214; }
+        body { background-color: #fbfbfc !important; }
+        .dark body { background-color: #0b0b0d !important; }
+        #main-header { background-color: inherit; }
+
         /* Custom Scrollbar */
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -61,22 +67,12 @@
             input, textarea { font-size: 16px; }
             #toast { bottom: calc(6rem + env(safe-area-inset-bottom)); }
         }
+        @media (hover: none) {
+            .touch-visible { opacity: 1 !important; }
+        }
     </style>
 
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        neonPink: '#fd19c8',
-                        neonPurple: '#da70d6',
-                        neonYellow: '#fae84f'
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="thisbutthat.css">
 </head>
 <body class="bg-white text-black transition-colors duration-300 min-h-screen relative">
     <!-- Background Noise Overlay -->
@@ -86,9 +82,9 @@
     <header class="sticky top-0 z-40 px-6 py-3 flex justify-between items-center max-w-2xl mx-auto border-b-2 bg-white/95 border-black/10 backdrop-blur-md transition-colors duration-300" id="main-header">
         <div class="flex items-center gap-3">
             <div class="w-8 h-8 rounded bg-neonPink text-white flex items-center justify-center shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] dark:shadow-[2px_2px_0px_0px_rgba(255,255,255,1)]">
-                <span class="font-black text-xl leading-none mt-0.5">B</span>
+                <span class="font-black text-xl leading-none mt-0.5">?</span>
             </div>
-            <h1 class="font-black text-lg tracking-tight uppercase hidden sm:block">This But That</h1>
+            <h1 class="font-black text-lg tracking-tight hidden sm:block">This But That</h1>
         </div>
         
         <!-- Compact Medals -->
@@ -99,7 +95,8 @@
         </div>
 
 
-        <div class="flex gap-1">
+        <div class="flex items-center gap-1">
+            <a href="index.html" title="Suite home" class="px-2 py-1 text-xs font-semibold opacity-60 hover:opacity-100 hover:text-neonPink transition-all">Suite</a>
             <button onclick="toggleHistory(true)" title="Past twists" aria-label="Past twists" class="p-2 hover:bg-neonPurple/10 hover:text-neonPurple rounded-lg transition-colors">
                 <i data-lucide="history" class="w-5 h-5"></i>
             </button>
@@ -111,17 +108,23 @@
     </header>
 
     <!-- Main Content -->
-    <main class="max-w-2xl mx-auto px-6 py-8 pb-32 relative z-10">
+    <main class="max-w-2xl mx-auto px-6 py-8 pb-40 relative z-10">
         
         <!-- Topic Selection -->
         <div class="mb-8">
-            <div class="flex justify-between items-center mb-4">
-                <span class="text-xs font-bold uppercase tracking-widest text-neonPurple flex items-center gap-2">
-                    <i data-lucide="globe" class="w-4 h-4"></i> Trending Topics
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+                <span class="text-sm font-semibold text-neonPurple flex items-center gap-2">
+                    <i data-lucide="globe" class="w-4 h-4"></i> Trending topics
                 </span>
-                <button onclick="fetchTopics()" id="btn-refresh" class="text-[10px] h-7 px-2 py-1 rounded border-2 border-black/10 dark:border-white/20 text-black/60 dark:text-white/60 hover:border-neonPink hover:text-neonPink uppercase font-bold tracking-wider flex items-center gap-1 transition-all">
-                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh
-                </button>
+                <div class="flex items-center gap-2">
+                    <form onsubmit="useCustomTopic(event)" class="flex items-center gap-1">
+                        <input id="custom-topic-input" type="text" placeholder="Or type your own" class="text-xs h-7 px-2.5 rounded border-2 border-black/15 dark:border-white/20 bg-transparent outline-none focus:border-neonPink w-36 sm:w-44" autocomplete="off">
+                        <button type="submit" class="text-xs h-7 px-2 rounded border-2 border-black/15 dark:border-white/20 hover:border-neonPink hover:text-neonPink font-semibold transition-all">Use</button>
+                    </form>
+                    <button onclick="fetchTopics()" id="btn-refresh" class="text-xs h-7 px-2 py-1 rounded border-2 border-black/15 dark:border-white/20 text-black/70 dark:text-white/70 hover:border-neonPink hover:text-neonPink font-semibold flex items-center gap-1 transition-all">
+                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh
+                    </button>
+                </div>
             </div>
 
             <!-- Grid Container -->
@@ -133,10 +136,10 @@
             <div id="active-context" class="animate-in fade-in slide-in-from-top-2 duration-300 hidden">
                 <div id="context-box" onclick="toggleContext()" class="cursor-pointer group p-4 border-l-4 border-neonYellow bg-neonYellow/10 mb-6 transition-all duration-200 hover:bg-neonYellow/20 relative">
                     <p class="italic text-sm leading-relaxed dark:text-white">
-                        <span class="font-bold not-italic mr-1 text-neonPurple uppercase text-xs">Context //</span> 
+                        <span class="font-bold not-italic mr-1 text-neonPurple text-sm">About</span> 
                         <span id="context-text" class="line-clamp-2">Loading...</span>
                     </p>
-                    <div id="context-hint" class="text-[10px] text-neonYellow font-bold mt-2 opacity-50 group-hover:opacity-100 transition-opacity uppercase tracking-widest flex items-center gap-1">
+                    <div id="context-hint" class="text-xs text-amber-700 dark:text-neonYellow font-bold mt-2 opacity-80 group-hover:opacity-100 transition-opacity flex items-center gap-1">
                         <i data-lucide="chevron-down" class="w-3 h-3"></i> Read More
                     </div>
                 </div>
@@ -170,7 +173,7 @@
             </form>
             
             <!-- Infinite Mode Message -->
-            <div id="gold-message" class="hidden mt-2 text-center text-xs font-bold uppercase tracking-widest text-neonYellow animate-pulse">
+            <div id="gold-message" class="hidden mt-2 text-center text-xs font-semibold text-neonYellow animate-pulse">
                 Gold: 5 twists. Keep going if you have more.
             </div>
         </div>
@@ -178,27 +181,27 @@
         <!-- List Area -->
         <div id="twist-list" class="space-y-4 mb-8 min-h-[100px]">
             <div class="text-center py-4 opacity-30 select-none pointer-events-none">
-                <p class="text-sm font-bold uppercase tracking-widest">Add your twists above</p>
+                <p class="text-sm font-semibold">Add your twists above</p>
             </div>
         </div>
 
         <!-- Action Bar -->
-        <div class="grid grid-cols-2 gap-4 sm:sticky sm:bottom-6 z-20 pb-6 sm:pb-0">
+        <div class="grid grid-cols-2 gap-2 sm:sticky sm:bottom-6 z-20 pb-6 sm:pb-0">
             <button 
                 onclick="saveAndNext()"
                 id="btn-save"
                 disabled
-                class="col-span-2 sm:col-span-1 w-full shadow-lg shadow-black/10 dark:shadow-none font-bold uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border-2 px-4 py-3 text-sm rounded-lg bg-neonYellow border-neonYellow text-black hover:bg-black hover:text-neonYellow hover:border-neonYellow dark:hover:bg-white"
+                class="col-span-2 w-full shadow-lg shadow-black/10 dark:shadow-none font-semibold transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border-2 px-4 py-3 text-sm rounded-lg bg-neonYellow border-neonYellow text-black hover:bg-black hover:text-neonYellow hover:border-neonYellow dark:hover:bg-white"
             >
-                <i data-lucide="save" class="w-4 h-4"></i> Save & Next
+                <i data-lucide="save" class="w-4 h-4"></i> Save and next
             </button>
             
-            <div class="col-span-2 sm:col-span-1 grid grid-cols-3 gap-2">
+            <div class="col-span-2 grid grid-cols-3 gap-2">
                 <button 
                     onclick="copyToClipboard()"
                     id="btn-copy"
                     disabled
-                    class="w-full shadow-lg shadow-neonPurple/20 dark:shadow-none font-bold uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border-2 px-2 py-3 text-sm rounded-lg bg-neonPurple border-neonPurple text-white hover:bg-black hover:text-neonPurple dark:hover:bg-white dark:hover:text-neonPurple"
+                    class="w-full shadow-lg shadow-neonPurple/20 dark:shadow-none font-semibold transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border-2 px-2 py-3 text-sm rounded-lg bg-neonPurple border-neonPurple text-white dark:text-black hover:bg-black hover:text-neonPurple dark:hover:bg-white dark:hover:text-neonPurple"
                 >
                     <i data-lucide="copy" class="w-4 h-4"></i> Copy
                 </button>
@@ -207,7 +210,7 @@
                     onclick="exportEmail()"
                     id="btn-export"
                     disabled
-                    class="w-full shadow-lg shadow-neonPink/20 dark:shadow-none font-bold uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border-2 px-2 py-3 text-sm rounded-lg bg-neonPink border-neonPink text-white hover:bg-black hover:text-neonPink dark:hover:bg-white dark:hover:text-neonPink"
+                    class="w-full shadow-lg shadow-neonPink/20 dark:shadow-none font-semibold transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border-2 px-2 py-3 text-sm rounded-lg bg-neonPink border-neonPink text-black hover:bg-black hover:text-neonPink dark:hover:bg-white dark:hover:text-neonPink"
                 >
                     <i data-lucide="send" class="w-4 h-4"></i> Email
                 </button>
@@ -217,7 +220,7 @@
                     id="btn-beathive"
                     title="Send the twists to the BeatHive premise inbox"
                     disabled
-                    class="w-full shadow-lg shadow-black/10 dark:shadow-none font-bold uppercase tracking-wider transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border-2 px-2 py-3 text-sm rounded-lg bg-black text-neonYellow border-black hover:bg-neonYellow hover:text-black hover:border-neonYellow dark:bg-white dark:text-black dark:border-white"
+                    class="w-full shadow-lg shadow-black/10 dark:shadow-none font-semibold transition-all duration-200 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border-2 px-2 py-3 text-sm rounded-lg bg-black text-neonYellow border-black hover:bg-neonYellow hover:text-black hover:border-neonYellow dark:bg-white dark:text-black dark:border-white"
                 >
                     <i data-lucide="inbox" class="w-4 h-4"></i> BeatHive
                 </button>
@@ -231,7 +234,7 @@
         <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="toggleHistory(false)"></div>
         <div class="relative w-full max-w-md bg-white dark:bg-black border-l-2 border-black dark:border-white h-full shadow-2xl p-6 overflow-y-auto animate-in slide-in-from-right duration-300">
             <div class="flex justify-between items-center mb-8">
-                <h3 class="text-2xl font-black uppercase tracking-tighter dark:text-white">History</h3>
+                <h3 class="text-2xl font-bold dark:text-white">History</h3>
                 <button onclick="toggleHistory(false)" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full dark:text-white">
                     <i data-lucide="x" class="w-6 h-6"></i>
                 </button>
@@ -256,10 +259,54 @@
             topics: [], // Array of { text, description, related }
             selectedIndex: 0,
             twists: [],
+            twistsByTopic: {},
             history: [],
             loading: false,
-            contextExpanded: false // NEW: Track context expansion
+            contextExpanded: false
         };
+        // Used when Wikipedia cannot be reached: [topic, one line about it].
+        const OFFLINE_TOPICS = [
+            ['Escape rooms', 'Strangers pay to be locked in and solve puzzles against a clock.'],
+            ['Neighborhood watch', 'Volunteers keep an eye on their own street.'],
+            ['Airport security', 'Shoes off, laptops out, no jokes.'],
+            ['Wedding toasts', 'A nervous speech in front of everyone the couple knows.'],
+            ['Open houses', 'Wandering through a stranger\'s home with a flyer.'],
+            ['Jury duty', 'Twelve people who would rather be elsewhere decide something important.'],
+            ['Book clubs', 'A monthly talk about a book half the room has read.'],
+            ['Tech support', 'One person describes a screen another person cannot see.'],
+            ['Museum tours', 'A guide, a group, and one person with too many questions.'],
+            ['Haunted houses', 'Teenagers in makeup try to scare paying customers.'],
+            ['Parent-teacher conferences', 'Ten minutes to hear how your child is really doing.'],
+            ['Group therapy', 'A circle of chairs and one box of tissues.'],
+            ['Renaissance fairs', 'Turkey legs, corsets and committed accents.'],
+            ['Gym memberships', 'Easy to start, very hard to cancel.'],
+            ['School plays', 'Low budgets and enormous feelings.'],
+            ['Weather forecasts', 'Confident guesses about tomorrow.'],
+            ['Dog shows', 'Animals judged by strict standards they have never read.'],
+            ['Office birthday parties', 'A sheet cake in a conference room.'],
+            ['Pirate ships', 'A strict workplace with a loose dress code.'],
+            ['Lost and found', 'A box of things nobody came back for.'],
+            ['Cooking competitions', 'Dinner, but there is a countdown.'],
+            ['Mall Santas', 'A seasonal job with very specific requests.'],
+            ['Self-checkout', 'The machine believes you are stealing.'],
+            ['Homeowners associations', 'Neighbors with the power to measure your grass.'],
+            ['Magic shows', 'A volunteer from the audience, please.'],
+            ['Driving tests', 'A stranger with a clipboard in the passenger seat.'],
+            ['Silent retreats', 'A week without talking, with other people.'],
+            ['Garage sales', 'Haggling over a stranger\'s lamp at seven in the morning.'],
+            ['Time travel', 'Going back to fix one thing.'],
+            ['Job interviews', 'Where do you see yourself in five years?']
+        ];
+        const SAFE_TREND_BLOCKLIST = /(?:^|[\s_./-])(xxx|porn|hentai|xvideos|xnxx|onlyfans|murder|massacre|shooting|homicide|suicide|serial_killer|deaths_in|ruby_franke|epstein)(?:$|[\s_./-])/i;
+
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
         const CACHE_KEY = 'thisButThat_cachedTwists_v2';
         const HISTORY_KEY = 'thisButThatHistory';
         const TBT_REV_KEY = 'writingtools_thisbutthat_revision_v1';
@@ -329,15 +376,15 @@
         }
 
         function notifyPersistence(message, level = 'info') {
-            const toast = document.getElementById('toast');
-            if (toast) {
-                toast.textContent = String(message || '');
-                toast.classList.remove('opacity-0');
-                setTimeout(() => toast.classList.add('opacity-0'), 2200);
-            }
             if (window.WTToast && typeof window.WTToast.notify === 'function') {
                 window.WTToast.notify(String(message || ''), level);
+                return;
             }
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            toast.textContent = String(message || '');
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2200);
         }
 
         function persistState(nextState, reason = 'autosave') {
@@ -413,18 +460,18 @@
 
             // Load theme from suite-wide localStorage key
             const savedTheme = localStorage.getItem('writingtools_theme');
-            if (savedTheme === 'dark') {
-                state.darkMode = true;
-            } else if (savedTheme === 'light') {
-                state.darkMode = false;
-            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                state.darkMode = true;
-            }
+            state.darkMode = savedTheme !== 'light';
             applyThemeState();
         });
 
         window.addEventListener('storage', (event) => {
-            if (!event || event.key !== TBT_REV_KEY) return;
+            if (!event) return;
+            if (event.key === 'writingtools_theme' && event.newValue) {
+                state.darkMode = event.newValue === 'dark';
+                applyThemeState();
+                return;
+            }
+            if (event.key !== TBT_REV_KEY) return;
             const incomingRev = parseInt(event.newValue || '0', 10) || 0;
             if (incomingRev <= localKnownRevision) return;
 
@@ -496,6 +543,9 @@
             const header = document.getElementById('main-header');
             const wrapperSun = document.getElementById('wrapper-sun');
             const wrapperMoon = document.getElementById('wrapper-moon');
+            const mode = state.darkMode ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-wt-theme', mode);
+            if (window.WTTheme) window.WTTheme.setColorSchemeMeta(mode);
 
             if (state.darkMode) {
                 document.documentElement.classList.add('dark');
@@ -571,9 +621,9 @@
                 <div class="h-24 rounded-lg bg-black/5 dark:bg-white/10 animate-pulse"></div>
             `;
 
+            const recentExclusions = getRecentTopicExclusions();
             try {
                 let titlesToFetch = [];
-                const recentExclusions = getRecentTopicExclusions();
 
                 if (specificTitle) {
                     titlesToFetch = [specificTitle];
@@ -592,7 +642,8 @@
                             const articles = data.items?.[0]?.articles || [];
                             const valid = articles.filter(a => 
                                 a.article !== "Main_Page" && a.article !== "Search" && 
-                                !a.article.startsWith("Special:") && !a.article.startsWith("User:")
+                                !a.article.startsWith("Special:") && !a.article.startsWith("User:") &&
+                                !a.article.startsWith("List_of_") && !SAFE_TREND_BLOCKLIST.test(a.article)
                             );
 
                             const pool = valid.slice(0, 50).map((item) => item.article.replace(/_/g, ' '));
@@ -644,9 +695,23 @@
                 updateMedals();
 
             } catch (err) {
-                console.error(err);
-                state.topics = [{ text: "API Error", description: "Could not load topics.", related: [] }];
+                console.warn('Topics unavailable, using the built-in list', err);
+                // Wikipedia is out of reach, so deal from the built-in deck.
+                if (specificTitle) {
+                    state.topics = [{ text: specificTitle, description: 'Wikipedia is out of reach right now, but the topic still works.', related: [] }];
+                } else {
+                    const names = OFFLINE_TOPICS.map((t) => t[0]);
+                    state.topics = pickFreshTitles(names, 3, recentExclusions).map((name) => ({
+                        text: name,
+                        description: OFFLINE_TOPICS.find((t) => t[0] === name)[1] + ' (From the built-in list, because Wikipedia is out of reach.)',
+                        related: []
+                    }));
+                }
+                state.twists = [];
+                state.selectedIndex = 0;
                 renderTopicGrid();
+                renderTwistList();
+                updateMedals();
             } finally {
                 setLoading(false);
             }
@@ -689,8 +754,8 @@
                     <div class="absolute -top-3 -right-3 bg-neonYellow text-black border-2 border-black rounded-full p-0.5 shadow-sm z-10">
                         <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                     </div>` : ''}
-                    <h3 class="font-bold text-sm leading-tight mb-2 ${isSelected ? 'line-clamp-2' : 'line-clamp-2'}">${topic.text}</h3>
-                    ${!isSelected ? `<p class="text-[10px] opacity-60 line-clamp-2 leading-relaxed font-medium">${topic.description}</p>` : ''}
+                    <h3 class="font-bold text-sm leading-tight mb-2 line-clamp-2">${escapeHtml(topic.text)}</h3>
+                    ${!isSelected ? `<p class="text-xs opacity-60 line-clamp-2 leading-relaxed font-medium">${escapeHtml(topic.description)}</p>` : ''}
                 `;
                 grid.appendChild(div);
             });
@@ -717,18 +782,19 @@
 
             if (state.contextExpanded) {
                 textSpan.classList.remove('line-clamp-2');
-                hint.innerHTML = `<i data-lucide="chevron-up" class="w-3 h-3"></i> Read Less`;
+                hint.innerHTML = `<i data-lucide="chevron-up" class="w-3 h-3"></i> Read less`;
             } else {
                 textSpan.classList.add('line-clamp-2');
-                hint.innerHTML = `<i data-lucide="chevron-down" class="w-3 h-3"></i> Read More`;
+                hint.innerHTML = `<i data-lucide="chevron-down" class="w-3 h-3"></i> Read more`;
             }
+            hint.classList.toggle('hidden', !state.contextExpanded && textSpan.scrollHeight <= textSpan.clientHeight + 1);
 
             const linksContainer = document.getElementById('related-links');
             linksContainer.innerHTML = '';
             
             if (topic.related && topic.related.length > 0) {
                  const label = document.createElement('span');
-                 label.className = "text-xs font-bold uppercase text-neonPurple py-1.5 mr-1";
+                 label.className = "text-sm font-semibold text-neonPurple py-1.5 mr-1";
                  label.textContent = "Pivot To:";
                  linksContainer.appendChild(label);
 
@@ -736,7 +802,7 @@
                      const btn = document.createElement('button');
                      btn.className = "bg-transparent border border-black/10 dark:border-white/20 text-black/60 dark:text-white/60 hover:border-neonPink hover:text-neonPink dark:hover:border-neonPink dark:hover:text-neonPink shadow-sm text-xs px-2 py-1 rounded-md flex items-center gap-1 transition-all mt-1";
                      btn.onclick = () => fetchTopics(linkText);
-                     btn.innerHTML = `${linkText} <i data-lucide="arrow-right" class="w-3 h-3 opacity-50"></i>`;
+                     btn.innerHTML = `${escapeHtml(linkText)} <i data-lucide="arrow-right" class="w-3 h-3 opacity-50"></i>`;
                      linksContainer.appendChild(btn);
                  });
             }
@@ -762,23 +828,44 @@
             if (state.twists.length === 0) {
                 list.innerHTML = `
                     <div class="text-center py-4 opacity-30 select-none pointer-events-none">
-                        <p class="text-sm font-bold uppercase tracking-widest">Add your twists above</p>
+                        <p class="text-sm font-semibold">Add your twists above</p>
                     </div>`;
             } else {
                 state.twists.forEach((twist, idx) => {
                     const div = document.createElement('div');
-                    div.className = "group flex items-start gap-4 p-4 rounded-xl bg-black/5 dark:bg-white/5 border-2 border-transparent hover:border-neonPurple/50 transition-all slide-up";
+                    div.className = "group flex items-start gap-3 p-4 rounded-xl bg-black/5 dark:bg-white/5 border-2 border-transparent hover:border-neonPurple/50 transition-all slide-up";
                     
-                    div.innerHTML = `
-                        <span class="font-black text-neonPurple text-xl mt-0.5 select-none uppercase">BUT</span>
-                        <p class="flex-1 font-medium text-lg leading-relaxed dark:text-white outline-none focus:text-neonPink transition-colors border-b border-transparent focus:border-neonPink" 
-                           contenteditable="true" 
-                           onblur="editTwist(${idx}, this.innerText)"
-                           onkeydown="if(event.key === 'Enter') { this.blur(); event.preventDefault(); }">${twist}</p>
-                        <button onclick="removeTwist(${idx})" class="opacity-0 group-hover:opacity-100 p-2 text-neonPink hover:bg-neonPink/10 rounded transition-all">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                    `;
+                    const but = document.createElement('span');
+                    but.className = "font-black text-neonPurple text-xl mt-0.5 select-none uppercase";
+                    but.textContent = 'BUT';
+
+                    const p = document.createElement('p');
+                    p.className = "flex-1 font-medium text-lg leading-relaxed dark:text-white outline-none focus:text-neonPink transition-colors border-b border-transparent focus:border-neonPink";
+                    p.contentEditable = 'true';
+                    p.textContent = twist;
+                    p.onblur = () => editTwist(idx, p.innerText);
+                    p.onkeydown = (event) => { if (event.key === 'Enter') { p.blur(); event.preventDefault(); } };
+
+                    const sendOne = document.createElement('button');
+                    sendOne.type = 'button';
+                    sendOne.title = 'Send just this twist to BeatHive';
+                    sendOne.setAttribute('aria-label', 'Send twist to BeatHive');
+                    sendOne.className = "touch-visible opacity-60 group-hover:opacity-100 p-2 text-amber-700 dark:text-neonYellow hover:bg-neonYellow/15 rounded transition-all";
+                    sendOne.innerHTML = '<i data-lucide="inbox" class="w-4 h-4"></i>';
+                    sendOne.onclick = () => sendSingleTwistToBeatHive(idx);
+
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.title = 'Remove twist';
+                    delBtn.setAttribute('aria-label', 'Remove twist');
+                    delBtn.className = "touch-visible opacity-50 group-hover:opacity-100 p-2 text-neonPink hover:bg-neonPink/10 rounded transition-all";
+                    delBtn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
+                    delBtn.onclick = () => removeTwist(idx);
+
+                    div.appendChild(but);
+                    div.appendChild(p);
+                    div.appendChild(sendOne);
+                    div.appendChild(delBtn);
                     list.appendChild(div);
                 });
             }
@@ -840,14 +927,14 @@
                 snapWrap.className = 'p-4 rounded-xl border-2 border-neonPink/40 bg-neonPink/5 dark:bg-neonPink/10 dark:text-white';
                 snapWrap.innerHTML = `
                     <div class="flex justify-between items-center mb-3">
-                        <h4 class="text-xs font-black uppercase tracking-[0.2em] text-neonPink">Recovery Snapshots</h4>
-                        <button onclick="clearSnapshots()" class="text-[10px] font-bold uppercase tracking-widest text-neonPink hover:opacity-80">Clear</button>
+                        <h4 class="text-xs font-semibold text-neonPink">Recovery Snapshots</h4>
+                        <button onclick="clearSnapshots()" class="text-xs font-semibold text-neonPink hover:opacity-80">Clear</button>
                     </div>
                     <div class="space-y-2">
                         ${snapshots.slice(0, 8).map((snap) => `
                             <button onclick="restoreSnapshot('${snap.id}')" class="w-full text-left p-2 rounded border border-neonPink/20 hover:border-neonPink/50 transition-colors">
-                                <div class="text-[11px] font-bold uppercase tracking-wider">${String(snap.reason || 'snapshot').replace(/-/g, ' ')}</div>
-                                <div class="text-[10px] opacity-60">${snap.at ? new Date(snap.at).toLocaleString() : 'Unknown time'}</div>
+                                <div class="text-sm font-semibold">${String(snap.reason || 'snapshot').replace(/-/g, ' ')}</div>
+                                <div class="text-xs opacity-60">${snap.at ? new Date(snap.at).toLocaleString() : 'Unknown time'}</div>
                             </button>
                         `).join('')}
                     </div>
@@ -874,17 +961,17 @@
                         const style = session.medal === 'gold' ? 'bg-neonYellow/20 border-neonYellow text-neonYellow' :
                                       session.medal === 'silver' ? 'bg-gray-200 border-gray-400 text-gray-600' :
                                       'bg-orange-100 border-orange-400 text-orange-600';
-                        medalBadge = `<span class="text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded border ${style}">${session.medal}</span>`;
+                        medalBadge = `<span class="text-xs font-semibold px-2 py-0.5 rounded border ${style}">${session.medal}</span>`;
                     }
 
                     div.innerHTML = `
                         <div class="flex justify-between items-start mb-2">
-                            <span class="text-xs font-mono opacity-50">${session.date}</span>
+                            <span class="text-xs font-mono opacity-50">${escapeHtml(session.date)}</span>
                             ${medalBadge}
                         </div>
-                        <h4 class="font-bold text-lg mb-1 leading-tight">${session.prompt.text}</h4>
+                        <h4 class="font-bold text-lg mb-1 leading-tight">${escapeHtml(session.prompt.text)}</h4>
                         <ul class="space-y-1 ml-4 mt-3 list-disc marker:text-neonPink">
-                            ${session.twists.map(t => `<li class="text-sm opacity-80 pl-1">${t}</li>`).join('')}
+                            ${session.twists.map(t => `<li class="text-sm opacity-80 pl-1">${escapeHtml(t)}</li>`).join('')}
                         </ul>
                     `;
                     container.appendChild(div);
@@ -894,16 +981,56 @@
         }
 
         // --- Interaction ---
+        function useCustomTopic(e) {
+            e.preventDefault();
+            const input = document.getElementById('custom-topic-input');
+            const custom = (input && input.value || '').trim();
+            if (!custom) return;
+            saveCurrentSessionToCache();
+            const prevTopic = state.topics[state.selectedIndex];
+            if (prevTopic && state.twists.length) state.twistsByTopic[prevTopic.text] = [...state.twists];
+            const topicObj = { text: custom, description: 'Custom premise topic entered by you.', related: [] };
+            state.topics = [topicObj, ...state.topics.slice(0, 2)];
+            state.selectedIndex = 0;
+            state.twists = state.twistsByTopic[custom] ? [...state.twistsByTopic[custom]] : [];
+            state.contextExpanded = false;
+            input.value = '';
+            renderTopicGrid();
+            renderTwistList();
+            updateMedals();
+            document.getElementById('twist-input')?.focus();
+        }
+
         function selectTopic(idx) {
             if (idx !== state.selectedIndex) {
+                // Save current twists before switching so work is never silently lost
+                saveCurrentSessionToCache();
+                const prevTopic = state.topics[state.selectedIndex];
+                if (prevTopic) state.twistsByTopic[prevTopic.text] = [...state.twists];
                 state.selectedIndex = idx;
-                state.twists = [];
-                state.contextExpanded = false; // Reset expansion when switching topics
-                const selected = state.topics[idx];
+                const nextTopic = state.topics[idx];
+                state.twists = (nextTopic && state.twistsByTopic[nextTopic.text])
+                    ? [...state.twistsByTopic[nextTopic.text]]
+                    : [];
+                state.contextExpanded = false;
                 renderTopicGrid();
                 renderTwistList();
                 updateMedals();
             }
+        }
+
+        function sendSingleTwistToBeatHive(idx) {
+            const twist = String(state.twists[idx] || '').trim();
+            const currentTopic = state.topics[state.selectedIndex];
+            const topicText = currentTopic && currentTopic.text ? String(currentTopic.text).trim() : '';
+            if (!twist || !window.WTBeatHive) return;
+            window.WTBeatHive.queueHandoff({
+                topic: topicText,
+                jots: [topicText ? `${topicText}, but ${twist}` : twist],
+                source: 'ThisButThat',
+                createdAt: new Date().toISOString()
+            });
+            notifyPersistence('Sent twist to BeatHive inbox', 'success');
         }
 
         function setupInputListener() {
@@ -1020,11 +1147,12 @@
                 if(medal) body += `\n🏅 Rank Achieved: ${medal}`;
             }
 
-            // Include full history
-            if (state.history.length > 0) {
+            // Include history (compact mode caps to 3 recent sessions to avoid Gmail URL truncation)
+            const historySubset = compact ? state.history.slice(0, 3) : state.history;
+            if (historySubset.length > 0) {
                 if (body) body += `\n\n`;
-                body += `===== FULL HISTORY (${state.history.length} sessions) =====\n`;
-                state.history.forEach((session, idx) => {
+                body += `===== ${compact ? 'RECENT' : 'FULL'} HISTORY (${historySubset.length} of ${state.history.length} sessions) =====\n`;
+                historySubset.forEach((session, idx) => {
                     const sessionTopic = session.prompt?.text || session.topic?.text || 'Untitled';
                     body += `\n--- Session ${idx + 1} (${session.date}) ---\n`;
                     body += `TOPIC: ${sessionTopic}\n`;
@@ -1084,7 +1212,8 @@
 
         window.WTToolActions = {
             exportPrimary: exportEmail,
-            handoffPrimary: sendToBeatHive
+            handoffPrimary: sendToBeatHive,
+            toggleTheme: toggleTheme
         };
 
     </script>
