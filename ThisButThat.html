@@ -460,13 +460,7 @@
 
             // Load theme from suite-wide localStorage key
             const savedTheme = localStorage.getItem('writingtools_theme');
-            if (savedTheme === 'dark') {
-                state.darkMode = true;
-            } else if (savedTheme === 'light') {
-                state.darkMode = false;
-            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                state.darkMode = true;
-            }
+            state.darkMode = savedTheme !== 'light';
             applyThemeState();
         });
 

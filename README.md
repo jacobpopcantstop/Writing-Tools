@@ -20,7 +20,7 @@ Courius, a screenplay editor that runs in the browser, with a set of idea tools 
 | Reports | Scenes, characters, locations and a production breakdown, with CSV export |
 | Table read | Reads the script aloud with a voice per character, and can leave your part silent |
 
-It opens and saves Final Draft (`.fdx`) and Fountain, writes RTF for Word, and makes its own PDF with the font embedded, including watermarks, highlighted parts and sides for one character.
+It opens PDF scripts, Final Draft (`.fdx`) and Fountain, saves the last two, writes RTF for Word, and makes its own PDF with the font embedded, including watermarks, highlighted parts and sides for one character.
 
 **Ideas** holds the other tools. They can fill the window or sit beside the script, and what they make goes into the open script or a new one.
 
@@ -61,7 +61,7 @@ Work lives in the browser that made it, so clearing site data erases it. Use **D
 node --test tests/*.test.js
 ```
 
-covers page layout, file formats and the PDF writer. The browser pass is:
+covers page layout, file formats, and writing and reading PDFs. The browser pass is:
 
 ```bash
 ./scripts/smoke-suite.sh
@@ -84,6 +84,7 @@ The script starts its own local static server and exits non-zero on failure.
 - `courius-layout.js`: the page engine. Line breaks, page breaks, (MORE)/(CONT'D), scene lengths, locked pages, format checks, draft compare
 - `courius-format.js`: FDX, Fountain and RTF, plus the plain-text parser
 - `courius-pdf.js`: the PDF writer, with font subsetting
+- `courius-pdf-import.js`: works out line types from a PDF's margins, using `vendor/pdfjs` (PDF.js 4.10.38, Apache 2.0, loaded only for this)
 - `courius-store.js`, `courius-drafts.js`: scripts in localStorage, drafts in IndexedDB
 - `courius-editor.js`: typing, line types, suggestions, undo, find, notes
 - `courius-app.js`: modes, workspaces, menus, import and export, the tool frames

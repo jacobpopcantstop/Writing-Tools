@@ -377,7 +377,7 @@ function openScripts() {
   const starts = Object.keys(FORMATS).map((k) => '<button type="button" class="start" data-new="' + k + '"><strong>' + FORMATS[k].label + '</strong><span>' + FORMATS[k].note + '</span></button>').join('');
   openSheet('Scripts', '<div class="starts">' + starts + '</div><ul class="rows">' + rows + '</ul>', {
     wide: true,
-    foot: '<button type="button" class="btn" data-import>' + icon('upload') + 'Import FDX, Fountain or text</button><button type="button" class="btn" data-recovery>' + icon('history') + 'Recovery</button>'
+    foot: '<button type="button" class="btn" data-import>' + icon('upload') + 'Import PDF, FDX, Fountain or text</button><button type="button" class="btn" data-recovery>' + icon('history') + 'Recovery</button>'
   });
   SHEET.querySelectorAll('[data-new]').forEach((b) => b.addEventListener('click', () => { SHEET.close(); newScript(b.dataset.new); }));
   SHEET.querySelector('[data-import]').addEventListener('click', () => { SHEET.close(); $('file-input').click(); });
@@ -443,7 +443,18 @@ window.addEventListener('storage', (e) => {
 async function importFile(file) {
   if (!file) return;
   let doc = null;
-  try {
+  const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+  if (isPdf) {
+    say('Reading ' + file.name + '…');
+    try {
+      const pages = await WTPdfImport.read(new Uint8Array(await file.arrayBuffer()));
+      if (!pages.some((p) => p.items.length)) { say('This PDF is a scan with no text in it, so there is nothing to import.', 'error'); return; }
+      doc = WTPdfImport.toDocument(pages);
+    } catch (err) {
+      say(err && err.name === 'PasswordException' ? 'This PDF has a password. Save a copy without one and try again.' : 'This PDF could not be read. Nothing was changed.', 'error');
+      return;
+    }
+  } else try {
     const text = await file.text();
     if (/\.fdx$/i.test(file.name) || /^\s*<\?xml[\s\S]{0,400}<FinalDraft/.test(text)) {
       const xml = new DOMParser().parseFromString(text, 'text/xml');
@@ -453,13 +464,13 @@ async function importFile(file) {
   if (!doc || !doc.elements.length) { say('No script found in ' + file.name + '. Nothing was changed.', 'error'); return; }
   const name = file.name.replace(/\.[^.]+$/, '');
   addDoc(doc.title || name, docToHtml(doc), importSettings(doc), false);
-  say('Imported ' + file.name + ' as a new script');
+  say(isPdf ? 'Imported ' + file.name + '. PDFs hold no line types, so give it a quick read.' : 'Imported ' + file.name + ' as a new script');
 }
 function importSettings(doc) {
   const heads = doc.elements.filter((e) => e.type === 'scene-heading');
   const numbered = heads.some((e) => e.num);
   const top = doc.elements.reduce((n, e) => Math.max(n, Number(e.rev) || 0), 0);
-  return { sceneNumbers: numbered, numbersLocked: numbered, topRevision: top };
+  return { sceneNumbers: numbered, numbersLocked: numbered, topRevision: top, boldHeadings: !!doc.boldHeadings };
 }
 function docToHtml(doc) {
   const box = document.createElement('div');
@@ -1134,7 +1145,7 @@ function moreMenu() {
     isPhone() && isPro() ? { label: 'Inspector', icon: 'panel-right', run: () => togglePanel('inspector', true) } : null,
     isPhone() ? { label: 'Theme', icon: 'sun', run: toggleTheme } : null,
     { label: 'New script…', icon: 'plus', run: openScripts },
-    { label: 'Import FDX, Fountain or text…', icon: 'upload', run: () => $('file-input').click() },
+    { label: 'Import PDF, FDX, Fountain or text…', icon: 'upload', run: () => $('file-input').click() },
     '-',
     { label: 'Find and replace', icon: 'search', hint: modKey + 'F', run: () => { setWorkspace('write'); openFind(); } },
     { label: has ? 'Remove title page' : 'Add title page', icon: 'file-text', run: toggleTitlePage },

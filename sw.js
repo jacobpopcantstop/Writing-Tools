@@ -17,6 +17,7 @@ const WT_CORE_ASSETS = [
   './courius-layout.js',
   './courius-format.js',
   './courius-pdf.js',
+  './courius-pdf-import.js',
   './courius-drafts.js',
   './courius-store.js',
   './courius-editor.js',
@@ -89,7 +90,7 @@ self.addEventListener('fetch', (event) => {
   // other, so a new page must never meet an old script. Offline uses the cache.
   const accept = request.headers.get('accept') || '';
   const isNavigation = request.mode === 'navigate' || accept.includes('text/html');
-  if (isNavigation || /\.(?:js|css)$/.test(url.pathname)) {
+  if (isNavigation || /\.(?:m?js|css)$/.test(url.pathname)) {
     event.respondWith(
       fetch(request).then(save).catch(() =>
         // "?embed=1" and similar are the same page.

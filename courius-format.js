@@ -139,7 +139,7 @@
       var type = (el && el.type) || 'action';
       var text = String((el && el.text) || '').trim();
       if (!text) continue;
-      sections.push(rtfPrefix(type) + (el.pageBreak ? '\\pagebb ' : '') + (el.num ? escapeRtf(el.num) + '\\tab ' : '') + rtfRuns(el) + rtfSuffix(type));
+      sections.push(rtfPrefix(type) + (el.pageBreak ? '\\pagebb ' : '') + (el.num ? '\\fi-720\\tx0 ' + escapeRtf(el.num) + '\\tab ' : '') + rtfRuns(el) + rtfSuffix(type));
     }
     return '{\\rtf1\\ansi\\ansicpg1252\\deff0' +
       '{\\fonttbl{\\f0\\fmodern Courier New;}}' +
