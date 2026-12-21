@@ -274,3 +274,14 @@ test('extractElements knows shots and acts and carries extras', () => {
   assert.deepStrictEqual(WT.extractElements([{ className: 'shot', text: 'CU', num: '' }, { className: 'act', text: 'ACT ONE' }, { className: 'scene-heading', text: 'INT. X', num: '3' }]),
     [{ type: 'shot', text: 'CU' }, { type: 'act', text: 'ACT ONE' }, { type: 'scene-heading', text: 'INT. X', num: '3' }]);
 });
+
+test('a forced page break survives Fountain and reaches FDX and RTF', () => {
+  const doc = { elements: [
+    { type: 'scene-heading', text: 'INT. A - DAY' }, { type: 'action', text: 'One.' },
+    { type: 'scene-heading', text: 'INT. B - DAY', pageBreak: true }, { type: 'action', text: 'Two.' }
+  ] };
+  const back = WT.parseFountain(WT.buildFountain(doc));
+  assert.deepEqual(back.elements.map((e) => !!e.pageBreak), [false, false, true, false]);
+  assert.match(WT.buildFdx(doc), /StartsNewPage="Yes"/);
+  assert.match(WT.buildRtf(doc), /\\pagebb /);
+});

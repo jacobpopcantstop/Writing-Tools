@@ -182,3 +182,22 @@ test('compare reports edits, additions and removals', () => {
   ).map((o) => o.op);
   assert.deepStrictEqual(ops, ['same', 'edit', 'del', 'add']);
 });
+
+test('line breaks follow the browser around dashes, hyphens and web addresses', () => {
+  const at = (s, k) => L.canBreak(s, k);
+  assert.equal(at('a -dash-', 3), true);
+  assert.equal(at('a \u2013dash', 3), false);
+  assert.equal(at('9-to-5', 5), true);
+  assert.equal(at('-5', 1), false);
+  assert.equal(at('path?query', 5), true);
+  assert.equal(at('what?!', 5), false);
+  assert.equal(at('and/or', 4), false);
+});
+
+test('blank space on a locked short page is not counted as scene length', () => {
+  const els = [{ type: 'scene-heading', text: 'INT. A - DAY' }, { type: 'action', text: 'One.' },
+    { type: 'scene-heading', text: 'INT. B - DAY', lock: { label: '2', offset: 0 } }, { type: 'action', text: 'Two.' }];
+  const lay = L.paginate(els, {});
+  assert.equal(lay.pages.length, 2);
+  assert.equal(lay.scenes[0].eighths, 1);
+});

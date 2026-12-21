@@ -55,16 +55,29 @@
 
   // Can a line break between text[k-1] and text[k]? Mirrors what browsers do
   // with script-like text, so the on-screen wrap and this one match.
+  var OPENERS = '([{<';
+  var AFTER_DASH = '#$%&(*+<=>@[\\^_`{~';
   function canBreak(text, k) {
     var prev = text.charAt(k - 1);
     var cur = text.charAt(k);
+    var before = text.charAt(k - 2);
+    var has = function (set, c) { return set.indexOf(c) >= 0; };
     if (prev === ' ') return cur !== ' ';
     if (cur === ' ') return false;
-    if (prev === '-') return isLetter(cur) && isWordChar(text.charAt(k - 2));
-    if (prev === '\u2014') return cur !== '\u2014' && isWordChar(cur);
-    if (cur === '\u2014') return prev !== '\u2014' && (isWordChar(prev) || /[.,!?;:)]/.test(prev));
-    if (prev === '\u2013') return isWordChar(cur);
-    if (prev === '\u2026') return isWordChar(cur);
+    if (prev === '-') {
+      if (/[0-9]/.test(cur)) return isWordChar(before);
+      return isLetter(cur) || has('"#%&\'(*+-<=>@[\\^_`{|~\u2014\u2011', cur);
+    }
+    if (prev === '?' && cur !== '\u2014') return isWordChar(cur) || has(AFTER_DASH + '-|', cur);
+    if (prev === '\u2014') return isWordChar(cur) || has(AFTER_DASH, cur);
+    if (prev === '\u2013') {
+      if (!before || before === ' ') return has('$%(+[\\{\u2014\u2011', cur);
+      return isWordChar(cur) || has(AFTER_DASH + '\u2014\u2011', cur);
+    }
+    if (prev === '\u2026') return isWordChar(cur) || has(AFTER_DASH + '\u2014', cur);
+    if (cur === '\u2014') return isWordChar(prev) || has('.,!?;:)#$%&*+/<=>@\\]^_`|}~', prev);
+    if (has(OPENERS, cur)) return has('!"#%&)*+,.:;=>\\]|}~', prev);
+    if (has('!/|}', prev)) return cur > '\u00bf' && isLetter(cur);
     return false;
   }
 
@@ -491,12 +504,16 @@
     els.forEach(function (el, i) { if (el.type === 'scene-heading') heads.push(i); });
     var numbers = sceneNumbers(heads.map(function (i) { return els[i].num; }));
     var lastPage = pages[pages.length - 1];
-    var end = lastPage.index * L + lastPage.used;
+    // With locked pages, the blank rest of a short page is not scene length.
+    var locked = els.some(function (el) { return el.lock; });
+    var pageStart = [];
+    pages.reduce(function (sum, p, i) { pageStart[i] = sum; return sum + (locked ? p.used : L); }, 0);
+    var end = pageStart[lastPage.index] + lastPage.used;
     var scenes = heads.map(function (i, s) {
       var at = info[i] || { page: 0, y: 0 };
-      var start = at.page * L + at.y;
+      var start = pageStart[at.page] + at.y;
       var nextInfo = heads[s + 1] != null ? info[heads[s + 1]] : null;
-      var stop = nextInfo ? nextInfo.page * L + nextInfo.y : end;
+      var stop = nextInfo ? pageStart[nextInfo.page] + nextInfo.y : end;
       var lines = Math.max(1, stop - start);
       return {
         el: i,
@@ -757,6 +774,7 @@
 
   var api = {
     SPEC: SPEC,
+    canBreak: canBreak,
     DUAL_SPEC: DUAL_SPEC,
     DUAL_RIGHT_X: DUAL_RIGHT_X,
     PAPER: PAPER,

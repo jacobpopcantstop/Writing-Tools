@@ -139,7 +139,7 @@
       var type = (el && el.type) || 'action';
       var text = String((el && el.text) || '').trim();
       if (!text) continue;
-      sections.push(rtfPrefix(type) + (el.num ? escapeRtf(el.num) + '\\tab ' : '') + rtfRuns(el) + rtfSuffix(type));
+      sections.push(rtfPrefix(type) + (el.pageBreak ? '\\pagebb ' : '') + (el.num ? escapeRtf(el.num) + '\\tab ' : '') + rtfRuns(el) + rtfSuffix(type));
     }
     return '{\\rtf1\\ansi\\ansicpg1252\\deff0' +
       '{\\fonttbl{\\f0\\fmodern Courier New;}}' +
@@ -247,7 +247,7 @@
     var type = (el && el.type) || 'action';
     var name = fdxType(type);
     if (type === 'act' && /^\s*END\b/i.test(el.text || '')) name = 'End of Act';
-    var attrs = el && el.num ? ' Number="' + escapeXml(el.num) + '"' : '';
+    var attrs = (el && el.num ? ' Number="' + escapeXml(el.num) + '"' : '') + (el && el.pageBreak ? ' StartsNewPage="Yes"' : '');
     var inner = '';
     if (type === 'scene-heading' && (el.syn || el.color || el.length)) {
       inner += '<SceneProperties' +
@@ -398,6 +398,7 @@
       el.text = runs.map(function (r) { return r.text; }).join('');
       if (runs.some(function (r) { return r.b || r.i || r.u; })) el.runs = runs;
       if (rev) { el.rev = rev; el.revKeep = true; }
+      if (/^yes$/i.test(pg.getAttribute('StartsNewPage') || '')) el.pageBreak = true;
       if (el.type === 'scene-heading') {
         var num = pg.getAttribute('Number');
         if (num) el.num = num;
@@ -604,6 +605,7 @@
       if (out.length && out[out.length - 1] !== '' && !isSpeechContinuation) {
         out.push('');
       }
+      if (el.pageBreak && !isSpeechContinuation) out.push('===', '');
       var note = el.note ? ' [[' + String(el.note).replace(/\]\]/g, '] ]').replace(/\s*\n\s*/g, ' ') + ']]' : '';
       if (type === 'scene-heading') {
         out.push((SCENE_HEADING_RE.test(text) ? text : '.' + text) + (el.num ? ' #' + el.num + '#' : '') + note);
@@ -680,8 +682,10 @@
     var out = [];
     var inDialogue = false;
     var dualCounter = 0;
+    var newPage = false;
     var add = function (type, value) {
       var el = withEmphasis({ type: type, text: value });
+      if (newPage) { el.pageBreak = true; newPage = false; }
       out.push(el);
       return el;
     };
@@ -717,7 +721,8 @@
         continue;
       }
       // Sections (#) are outline-only; === forces a page break.
-      if (/^#{1,6}\s/.test(raw) || /^={3,}$/.test(raw)) { inDialogue = false; continue; }
+      if (/^={3,}$/.test(raw)) { inDialogue = false; newPage = out.length > 0; continue; }
+      if (/^#{1,6}\s/.test(raw)) { inDialogue = false; continue; }
       if (inDialogue) {
         add(/^\(.*\)$/.test(raw) ? 'parenthetical' : 'dialogue', raw.replace(/^~\s*/, ''));
         attach(ids);
@@ -753,6 +758,7 @@
             charEl.dual = dualCounter;
           }
         }
+        if (newPage) { charEl.pageBreak = true; newPage = false; }
         out.push(charEl);
         inDialogue = true;
       } else {
