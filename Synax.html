@@ -153,9 +153,11 @@
     .mode-btn.active {
       background: var(--pink);
       border-color: var(--pink);
-      color: #fff;
+      color: #000;
     }
-    .mode-btn.active span { color: rgba(255,255,255,.84); }
+    .mode-btn.active span { color: #000; }
+    [data-wt-theme="light"] .mode-btn.active, [data-wt-theme="light"] .mode-btn.active span { color: #fff; }
+    .source-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 
     .controls-bar {
       display: flex;
@@ -370,12 +372,13 @@
         <button id="beathive-btn" class="btn" type="button" title="Send current set to the BeatHive premise inbox">Send to BeatHive</button>
       </div>
 
+      <p id="source-note" class="source-note" role="status" hidden></p>
       <div id="cards-grid" class="cards-grid" aria-live="polite"></div>
 
       <div class="status-strip">
-        <span id="net-pill" class="pill ok">Online + built in</span>
+        <span id="net-pill" class="pill" role="status">Built-in words</span>
         <span id="pack-pill" class="pill">Pack: Comedy / Everyday</span>
-        <span style="opacity:.75;">Press Space to roll · Pin words to build on your Canvas</span>
+        <span>Press Space to roll · Pin words to build on your Canvas</span>
       </div>
     </main>
 
@@ -596,6 +599,8 @@
       var localKnownRevision = 0;
       var autoTimer = null;
       var isLoading = false;
+      var lookup = 'none'; // none | ok | failed: how the last online lookup went
+      var sourceNote = '';
 
       function $(id) { return document.getElementById(id); }
       function notify(msg, type) {
@@ -733,7 +738,9 @@
         var qs = new URLSearchParams(params).toString();
         var res = await fetch(DATAMUSE_API + '?' + qs);
         if (!res.ok) throw new Error('Datamuse error');
-        return await res.json();
+        var data = await res.json();
+        lookup = 'ok';
+        return data;
       }
 
       // ===== Generation =====
@@ -744,6 +751,8 @@
         btn.disabled = true;
         var pack = currentPack();
         var items = [];
+        lookup = 'none';
+        sourceNote = '';
 
         try {
           if (state.mode === 'collision') {
@@ -776,6 +785,7 @@
                 { type: 'Descriptor (Local)', word: pick(pack.adjectives) },
                 { type: 'Setting (Local)', word: pick(pack.settings) }
               ];
+              sourceNote = 'Working offline, so these are random built-in words. They are not about “' + topic + '”.';
             } else {
               var results = await Promise.all([
                 fetchDatamuse({ rel_jjb: topic, max: 15 }),
@@ -787,7 +797,7 @@
                 .concat(results[1].map(function (x) { return { type: 'Related', word: x.word }; }))
                 .concat(results[2].map(function (x) { return { type: 'Association', word: x.word }; }));
               items = pool.sort(function () { return 0.5 - Math.random(); }).slice(0, 6);
-              if (items.length < 3) throw new Error('Too few matches');
+              if (!items.length) notify('The dictionary has nothing on “' + topic + '”. Try a simpler word.', 'info');
             }
           } else if (state.mode === 'rhyme') {
             var seedWord = state.contextInput.trim();
@@ -833,7 +843,7 @@
                   else if (assoc.length && i % 2 === 1) items.push({ type: 'Association', word: pick(assoc) });
                   else if (nouns.length) items.push({ type: 'Discovery', word: pick(nouns) });
                 }
-              } catch (_) {}
+              } catch (_) { sourceNote = 'The online dictionary could not be reached, so these come from the built-in pack.'; }
             }
             while (items.length < count) {
               var idx = items.length;
@@ -845,17 +855,18 @@
             }
           }
         } catch (_) {
-          items = [
-            { type: 'Noun (Local)', word: pick(pack.nouns) },
-            { type: 'Verb (Local)', word: pick(pack.verbs) },
-            { type: 'Adjective (Local)', word: pick(pack.adjectives) },
-            { type: 'Setting (Local)', word: pick(pack.settings) }
-          ];
+          // Context and Phonetics need the dictionary. Random words would only
+          // pretend to answer the question.
+          lookup = 'failed';
+          sourceNote = (state.mode === 'rhyme' ? 'Rhymes come' : 'Related words come') + ' from an online dictionary that could not be reached. Check the connection and try again. Comedy Collision and Narrative work offline.';
         } finally {
           isLoading = false;
           btn.disabled = false;
         }
 
+        if (sourceNote && !state.offlineMode) lookup = 'failed';
+        updateStatusPills();
+        renderSourceNote();
         if (!items.length) return;
         var stamped = items.map(function (w, i) {
           return { id: 'w_' + Date.now() + '_' + i, type: w.type, word: w.word };
@@ -983,6 +994,10 @@
           btn.appendChild(span);
           btn.onclick = function () {
             state.mode = m.id;
+            lookup = 'none';
+            sourceNote = '';
+            renderSourceNote();
+            updateStatusPills();
             renderControls();
             renderModes();
             if (m.id !== 'rhyme' || state.contextInput.trim()) generate();
@@ -1122,7 +1137,7 @@
           top.appendChild(badge);
           top.appendChild(actions);
 
-          var h3 = document.createElement('h3');
+          var h3 = document.createElement('h2');
           h3.className = 'card-word';
           h3.textContent = w.word;
 
@@ -1182,10 +1197,17 @@
         $('canvas-words').textContent = count + ' word' + (count === 1 ? '' : 's');
       }
 
+      function renderSourceNote() {
+        $('source-note').textContent = sourceNote;
+        $('source-note').hidden = !sourceNote;
+      }
+
       function updateStatusPills() {
         var net = $('net-pill');
-        net.textContent = state.offlineMode ? 'Local Only' : 'Online + built in';
-        net.classList.toggle('ok', !state.offlineMode);
+        var usesDictionary = state.mode === 'context' || state.mode === 'rhyme' || state.mode === 'random';
+        net.textContent = state.offlineMode ? 'Offline by choice' : lookup === 'failed' ? 'Dictionary unreachable' : usesDictionary ? 'Online dictionary' : 'Built-in words';
+        net.title = usesDictionary && !state.offlineMode ? 'The words you type here are looked up at datamuse.com' : '';
+        net.classList.toggle('ok', lookup === 'ok');
         $('pack-pill').textContent = 'Pack: ' + currentPack().label;
       }
 

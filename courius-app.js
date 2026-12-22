@@ -18,7 +18,8 @@ function openSheet(title, html, opts) {
   closeMenu();
   if (SHEET.open) SHEET.close();
   SHEET.className = o.wide ? 'wide' : '';
-  SHEET.innerHTML = '<div class="sheet-top"><h2>' + escapeHtml(title) + '</h2><button type="button" class="icon-btn" data-close aria-label="Close">' + icon('x') + '</button></div>' +
+  SHEET.setAttribute('aria-labelledby', 'sheet-title');
+  SHEET.innerHTML = '<div class="sheet-top"><h2 id="sheet-title">' + escapeHtml(title) + '</h2><button type="button" class="icon-btn" data-close aria-label="Close">' + icon('x') + '</button></div>' +
     '<div class="sheet-body">' + html + '</div>' + (o.foot ? '<div class="sheet-foot">' + o.foot + '</div>' : '');
   SHEET.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => SHEET.close()));
   SHEET.tabIndex = -1;
@@ -90,29 +91,33 @@ MENU.addEventListener('keydown', (e) => {
   const items = Array.from(MENU.querySelectorAll('button'));
   const i = items.indexOf(document.activeElement);
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const a = menuAnchor; closeMenu(); if (a) a.focus(); }
+  if (e.key === 'Tab') { e.preventDefault(); const a = menuAnchor; closeMenu(); if (a) a.focus(); }
+  if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
   if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
   if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
 });
 
 // ===== Theme =====
 
-const THEMES = ['dark', 'light', 'sepia'];
+const THEMES = ['dark', 'light', 'sepia', 'contrast'];
+const THEME_LOOK = { dark: 'moon', light: 'sun', sepia: 'sepia', contrast: 'contrast' };
+const isDarkTheme = (name) => name === 'dark' || name === 'contrast';
 const THEME_KEY = 'courius_theme_v2';
 function currentTheme() { return document.body.dataset.theme; }
 function applyTheme(name) {
   const theme = THEMES.includes(name) ? name : 'dark';
   document.body.dataset.theme = theme;
-  document.documentElement.setAttribute('data-wt-theme', theme === 'dark' ? 'dark' : 'light');
-  if (window.WTTheme) WTTheme.setColorSchemeMeta(theme === 'dark' ? 'dark' : 'light');
-  $('theme-btn').innerHTML = icon(theme === 'dark' ? 'moon' : theme === 'light' ? 'sun' : 'sepia');
-  $('theme-btn').title = 'Theme: ' + theme + ' (' + modKey + 'D)';
+  document.documentElement.setAttribute('data-wt-theme', isDarkTheme(theme) ? 'dark' : 'light');
+  if (window.WTTheme) WTTheme.setColorSchemeMeta(isDarkTheme(theme) ? 'dark' : 'light');
+  $('theme-btn').innerHTML = icon(THEME_LOOK[theme]);
+  $('theme-btn').title = 'Theme: ' + (theme === 'contrast' ? 'high contrast' : theme) + ' (' + modKey + 'D)';
 }
-function toggleTheme() {
-  const next = THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length];
+function toggleTheme() { setTheme(THEMES[(THEMES.indexOf(currentTheme()) + 1) % THEMES.length]); }
+function setTheme(next) {
   applyTheme(next);
   safeSet(THEME_KEY, next);
   // The other tools only know light and dark.
-  safeSet('writingtools_theme', next === 'dark' ? 'dark' : 'light');
+  safeSet('writingtools_theme', isDarkTheme(next) ? 'dark' : 'light');
 }
 
 // ===== Modes, workspaces, panels =====
@@ -189,6 +194,10 @@ function applyZoom() {
   $('zoom').value = String(prefs.zoom);
   scheduleNotes();
 }
+function setPageFont(name) {
+  if (name !== prefs.pageFont) setPref('pageFont', name === 'legible' ? 'legible' : 'courier');
+  document.body.dataset.font = prefs.pageFont;
+}
 function setFocusMode(on) {
   setPref('focus', on);
   document.body.toggleAttribute('data-focus', on);
@@ -220,6 +229,7 @@ function refreshDocName() {
   document.title = name + ' · Courius';
 }
 
+const docListeners = [];
 function loadEditor(html) {
   if (Read.on) stopRead();
   EDITOR.textContent = '';
@@ -239,6 +249,7 @@ function loadEditor(html) {
   refreshDocName();
   startDay();
   STATUS.textContent = 'Saved';
+  docListeners.forEach((fn) => fn());
 }
 
 function parkActive() {
@@ -280,7 +291,61 @@ function addDoc(name, html, pro, auto) {
   return id;
 }
 
+// A short script that teaches the page by being one.
+const EXAMPLE = `INT. WRITERS' ROOM - NIGHT
+
+MAYA (30s, third coffee) stares at a blank page. JO (50s, unbothered) eats soup.
+
+This is action. It says what we see and hear. The line above it, in capitals, is a scene heading: inside or outside, where, and when. [[This is a note. Notes stay with their line and never print.]]
+
+MAYA
+How do I get someone to talk?
+
+JO
+(mouth full)
+Enter for a new line. Then Tab until the toolbar says Character.
+
+MAYA
+And after the name?
+
+JO
+Enter again. Now you're in dialogue.
+
+Maya types INT. and Courius starts offering places she has already used. She presses Tab to take one.
+
+MAYA
+It finished my sentence.
+
+JO
+It does that. Keep typing if it's wrong.
+
+> CUT TO:
+
+EXT. PARKING LOT - DAWN
+
+They walk to their cars. The sky is the color of soup.
+
+MAYA
+How do people read it?
+
+JO
+Export. PDF for anyone, FDX for people with Final Draft.
+
+MAYA
+And where is it now?
+
+JO
+On this computer, in this browser. Nobody else has it.
+
+A long pause.
+
+JO
+So save a copy.
+
+Jo drives off. Maya is still there, laptop open on the hood, saving.
+`;
 const FORMATS = {
+  example: { label: 'Example', note: 'A short scene that shows how it works' },
   blank: { label: 'Blank script', note: 'Just a page' },
   sketch: { label: 'Sketch', note: '3 to 6 pages', target: 5, template: 'sketch' },
   half: { label: 'Half-hour pilot', note: 'About 30 pages, cold open to tag', target: 30, template: 'half', acts: ['COLD OPEN', 'ACT ONE', 'ACT TWO', 'ACT THREE', 'TAG'] },
@@ -288,6 +353,7 @@ const FORMATS = {
   feature: { label: 'Feature', note: 'About 110 pages', target: 110, template: 'feature' }
 };
 function newScript(kind) {
+  if (kind === 'example') { openExample(); return; }
   const f = FORMATS[kind] || FORMATS.blank;
   let html = '';
   if (kind && kind !== 'blank') {
@@ -306,6 +372,22 @@ function newScript(kind) {
   }
 }
 
+function openExample() {
+  const doc = WTScreenplay.parseFountain(EXAMPLE);
+  const here = getActiveDoc();
+  const emptyPage = here && here.auto && !getFlatBlocks().some((b) => getPureText(b).trim());
+  if (!addDoc('The Example Script', docToHtml(doc), { target: 0, template: '' }, false)) return;
+  // An untouched first script would only be left behind.
+  if (emptyPage) { const rest = getDocs().filter((d) => d.id !== here.id); if (rest.length) { saveDocs(rest); removeDocContent(here.id); } }
+  setWorkspace('write');
+  MAIN.scrollTop = 0;
+}
+function showWelcome() {
+  $('welcome').hidden = getDocs().length > 1 || EDITOR.querySelector('.title-page-container') !== null || getFlatBlocks().some((b) => getPureText(b).trim());
+}
+layoutListeners.push(showWelcome);
+EDITOR.addEventListener('input', () => { if (!$('welcome').hidden) showWelcome(); });
+
 async function renameScript(id) {
   const doc = getDocs().find((d) => d.id === id);
   if (!doc) return;
@@ -321,7 +403,7 @@ function duplicateScript(id) {
   const at = docs.findIndex((d) => d.id === id);
   if (at < 0) return;
   const html = id === getActiveDocId() ? getEditorHtmlForStorage() : getDocContent(id);
-  const copy = Object.assign({}, docs[at], { id: newDocId(), name: (docs[at].name || 'Untitled Script').slice(0, 70) + ' copy', auto: false, updatedAt: Date.now() });
+  const copy = Object.assign({}, docs[at], { id: newDocId(), copiedAt: 0, name: (docs[at].name || 'Untitled Script').slice(0, 70) + ' copy', auto: false, updatedAt: Date.now() });
   if (!setDocContent(copy.id, html)) { say('Storage is full, so the script could not be duplicated.', 'error'); return; }
   docs.splice(at + 1, 0, copy);
   saveDocs(docs);
@@ -349,6 +431,7 @@ async function deleteScript(id) {
     removeDocContent(id);
   }
   Drafts.removeForDoc(id).catch(() => {});
+  FileStore.remove(id).catch(() => {});
   say('Deleted. A copy is in Recovery if you change your mind.');
 }
 
@@ -377,10 +460,10 @@ function openScripts() {
   const starts = Object.keys(FORMATS).map((k) => '<button type="button" class="start" data-new="' + k + '"><strong>' + FORMATS[k].label + '</strong><span>' + FORMATS[k].note + '</span></button>').join('');
   openSheet('Scripts', '<div class="starts">' + starts + '</div><ul class="rows">' + rows + '</ul>', {
     wide: true,
-    foot: '<button type="button" class="btn" data-import>' + icon('upload') + 'Import PDF, FDX, Fountain or text</button><button type="button" class="btn" data-recovery>' + icon('history') + 'Recovery</button>'
+    foot: '<button type="button" class="btn" data-import>' + icon('upload') + 'Open PDF, FDX, Fountain or text</button><button type="button" class="btn" data-recovery>' + icon('history') + 'Recovery</button>'
   });
   SHEET.querySelectorAll('[data-new]').forEach((b) => b.addEventListener('click', () => { SHEET.close(); newScript(b.dataset.new); }));
-  SHEET.querySelector('[data-import]').addEventListener('click', () => { SHEET.close(); $('file-input').click(); });
+  SHEET.querySelector('[data-import]').addEventListener('click', () => { SHEET.close(); openFromComputer(); });
   SHEET.querySelector('[data-recovery]').addEventListener('click', openRecovery);
   SHEET.querySelectorAll('.rows [data-do]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.closest('li').dataset.id;
@@ -420,7 +503,8 @@ function consumeOpenRequest() {
 
 window.addEventListener('storage', (e) => {
   if (e.key === 'writingtools_theme' && e.newValue) {
-    if (e.newValue === 'dark' || currentTheme() !== 'sepia') applyTheme(e.newValue === 'light' ? 'light' : 'dark');
+    // Sepia and high contrast already count as light and dark.
+    if ((e.newValue === 'light') === isDarkTheme(currentTheme())) applyTheme(e.newValue === 'light' ? 'light' : 'dark');
     return;
   }
   if (e.key === OPEN_REQUEST_KEY && e.newValue) { consumeOpenRequest(); return; }
@@ -440,8 +524,8 @@ window.addEventListener('storage', (e) => {
 
 // ===== Import =====
 
-async function importFile(file) {
-  if (!file) return;
+async function importFile(file, handle) {
+  if (!file || await openLinked(handle)) return;
   let doc = null;
   const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
   if (isPdf) {
@@ -455,16 +539,35 @@ async function importFile(file) {
       return;
     }
   } else try {
-    const text = await file.text();
-    if (/\.fdx$/i.test(file.name) || /^\s*<\?xml[\s\S]{0,400}<FinalDraft/.test(text)) {
-      const xml = new DOMParser().parseFromString(text, 'text/xml');
-      doc = xml.getElementsByTagName('parsererror').length ? null : WTScreenplay.parseFdxDocument(xml);
-    } else doc = WTScreenplay.parseFountain(text);
+    doc = parseScriptText(await file.text(), file.name);
   } catch (_) { doc = null; }
   if (!doc || !doc.elements.length) { say('No script found in ' + file.name + '. Nothing was changed.', 'error'); return; }
   const name = file.name.replace(/\.[^.]+$/, '');
-  addDoc(doc.title || name, docToHtml(doc), importSettings(doc), false);
+  const html = docToHtml(doc);
+  const twin = lookalikes(html)[0];
+  if (twin) {
+    const answer = await askVersion(twin, file.name);
+    if (!answer) return;
+    if (answer === 'review') {
+      if (twin.doc.id !== getActiveDocId() && !switchDoc(twin.doc.id)) return;
+      setWorkspace('write');
+      startReview(file.name, html);
+      return;
+    }
+  }
+  if (!addDoc(doc.title || name, html, importSettings(doc), false)) return;
+  offerFile(handle);
   say(isPdf ? 'Imported ' + file.name + '. PDFs hold no line types, so give it a quick read.' : 'Imported ' + file.name + ' as a new script');
+}
+// A co-writer's file usually comes back under a new name.
+function askVersion(twin, name) {
+  const own = escapeHtml(twin.doc.name || 'Untitled Script');
+  const done = openSheet('Is this a version of “' + (twin.doc.name || 'Untitled Script') + '”?', '<p>' + escapeHtml(name) + (twin.score > 0.999 ? ' has the same words as ' + own + '.' : ' shares ' + Math.round(twin.score * 100) + '% of its lines with ' + own + '. You can go through what changed and choose what to keep.') + '</p>', {
+    foot: '<button type="button" class="btn" data-answer="new">Open as a new script</button><button type="button" class="btn primary" data-answer="review">Review the changes</button>'
+  });
+  SHEET.querySelectorAll('[data-answer]').forEach((b) => b.addEventListener('click', () => SHEET.close(b.dataset.answer)));
+  SHEET.querySelector('.btn.primary').focus();
+  return done;
 }
 function importSettings(doc) {
   const heads = doc.elements.filter((e) => e.type === 'scene-heading');
@@ -496,7 +599,11 @@ $('file-input').addEventListener('change', (e) => { importFile(e.target.files[0]
 window.addEventListener('dragover', (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
 window.addEventListener('drop', (e) => {
   const file = e.dataTransfer && e.dataTransfer.files[0];
-  if (file) { e.preventDefault(); importFile(file); }
+  if (!file) return;
+  e.preventDefault();
+  const item = e.dataTransfer.items && e.dataTransfer.items[0];
+  const handle = item && item.getAsFileSystemHandle ? item.getAsFileSystemHandle().catch(() => null) : null;
+  Promise.resolve(handle).then((h) => importFile(file, h && h.kind === 'file' ? h : null));
 });
 
 // ===== Export =====
@@ -549,9 +656,9 @@ function download(data, type, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   say('Downloaded ' + name, 'success');
 }
-function downloadFDX() { download(WTScreenplay.buildFdx(exportDoc()), 'application/xml', fileName('fdx')); }
+function downloadFDX() { download(WTScreenplay.buildFdx(exportDoc()), 'application/xml', fileName('fdx')); markShared(); }
 function downloadRTF() { download(WTScreenplay.buildRtf(exportDoc()), 'application/rtf', fileName('rtf')); }
-function downloadFountain() { download(WTScreenplay.buildFountain(exportDoc()), 'text/plain;charset=utf-8', fileName('fountain')); }
+function downloadFountain() { download(WTScreenplay.buildFountain(exportDoc()), 'text/plain;charset=utf-8', fileName('fountain')); markShared(); }
 function copyCritiquePrompt() {
   const text = WTScreenplay.buildCritiquePrompt(exportDoc());
   navigator.clipboard.writeText(text).then(() => say('Copied. Paste it into any AI chat.', 'success'), () => say('Your browser blocked the copy.', 'error'));
@@ -635,6 +742,8 @@ function pagesWith(name) {
 
 function exportMenu() {
   openMenu($('export-btn'), [
+    Files.can && !Files.rec ? { label: 'Save to a file as you write…', icon: 'file-text', run: saveToFile } : null,
+    Files.can && !Files.rec ? '-' : null,
     { label: 'PDF', hint: '.pdf', run: () => (isPro() ? openPdfOptions() : downloadPDF()) },
     { label: 'Final Draft', hint: '.fdx', run: downloadFDX },
     { label: 'Fountain', hint: '.fountain', run: downloadFountain },
@@ -757,8 +866,25 @@ function sceneAt(block) {
   return i < 0 ? -1 : getReport().sceneOf[i];
 }
 
-function renderNav() {
-  if (!layout) return;
+// Lists are redrawn as the script changes. Whoever is moving through one with
+// the keyboard keeps their place.
+function keepFocus(list, draw) {
+  const el = document.activeElement;
+  let find = '';
+  if (el && list.contains(el)) {
+    const item = el.closest('[data-scene], [data-line], [data-name]');
+    const key = item && ['scene', 'line', 'name'].find((k) => item.dataset[k] !== undefined);
+    if (key) {
+      const own = item === el ? '' : el.dataset.b ? ' [data-b="' + el.dataset.b + '"]' : el.dataset.cast ? ' [data-cast="' + el.dataset.cast + '"]' : '';
+      find = item.tagName.toLowerCase() + '[data-' + key + '="' + CSS.escape(item.dataset[key]) + '"]' + own;
+    }
+  }
+  draw();
+  const again = find && list.querySelector(find);
+  if (again && document.activeElement !== again) again.focus({ preventScroll: true });
+}
+function renderNav() { if (layout) keepFocus($('nav-list'), drawNav); }
+function drawNav() {
   document.querySelectorAll('[data-nav]').forEach((b) => { if (b.tagName === 'BUTTON') b.setAttribute('aria-selected', String(b.dataset.nav === navTab)); });
   const r = getReport();
   const list = $('nav-list');
@@ -1008,8 +1134,8 @@ const TOOL_LIST = [
   { id: 'FeedbackForm', path: 'FeedbackForm.html', label: 'Feedback', note: 'Notes on a draft' }
 ];
 const Tools = { active: 'BeatHive', frames: {} };
-$('tool-tabs').innerHTML = TOOL_LIST.map((t) => '<button type="button" role="tab" data-tool="' + t.id + '" title="' + t.note + '">' + t.label + '</button>').join('') +
-  '<span class="grow"></span><button type="button" class="icon-btn wide" data-act="dock" title="Beside the script">' + icon('beside') + '</button>' +
+$('tool-tabs').innerHTML = '<div role="tablist" aria-label="Idea tools">' + TOOL_LIST.map((t) => '<button type="button" role="tab" data-tool="' + t.id + '" title="' + t.note + '">' + t.label + '</button>').join('') +
+  '</div><span class="grow"></span><button type="button" class="icon-btn wide" data-act="dock" title="Beside the script">' + icon('beside') + '</button>' +
   '<button type="button" class="icon-btn only-dock" data-act="undock-full" title="Full width">' + icon('full') + '</button>' +
   '<button type="button" class="icon-btn only-dock" data-act="dock" aria-label="Close tools">' + icon('x') + '</button>';
 $('tool-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b) openTool(b.dataset.tool); });
@@ -1021,7 +1147,7 @@ function toolById(id) {
 function openTool(id) {
   const tool = toolById(id) || TOOL_LIST[0];
   Tools.active = tool.id;
-  safeSet('writingtools_theme', currentTheme() === 'dark' ? 'dark' : 'light');
+  safeSet('writingtools_theme', isDarkTheme(currentTheme()) ? 'dark' : 'light');
   if (!Tools.frames[tool.id]) {
     const f = document.createElement('iframe');
     f.src = tool.path + '?embed=1';
@@ -1097,6 +1223,8 @@ function openSettings() {
     tick('s-num', 'Scene numbers', pro.sceneNumbers) + tick('s-bold', 'Bold scene headings', pro.boldHeadings) +
     '<div class="pair"><label>Paper<select class="field" id="s-paper"><option value="letter">US Letter</option><option value="a4"' + (pro.paper === 'a4' ? ' selected' : '') + '>A4</option></select></label>' +
     '<label>Target pages<input class="field" type="number" min="0" id="s-target" value="' + (pro.target || '') + '" placeholder="None"></label></div>' +
+    '<h3>Display</h3><div class="pair"><label>Theme<select class="field" id="s-theme">' + [['dark', 'Dark'], ['light', 'Light'], ['sepia', 'Sepia'], ['contrast', 'High contrast']].map(([v, l]) => '<option value="' + v + '"' + (v === currentTheme() ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+    '<label>Page font on screen<select class="field" id="s-font"><option value="courier">Courier Prime</option><option value="legible"' + (prefs.pageFont === 'legible' ? ' selected' : '') + '>Atkinson Hyperlegible</option></select></label></div><p class="muted">Atkinson Hyperlegible is drawn for low vision. Pages break in the same places, and exports stay in Courier.</p>' +
     '<h3>Writing</h3>' + tick('s-flow', 'Show page breaks as you write', prefs.view === 'pages') + tick('s-type', 'Typewriter scrolling', prefs.typewriter, 'Keeps the line you are on near the middle') +
     tick('s-smart', 'Curly quotes', prefs.smartQuotes) +
     '<label>Daily word goal<input class="field" type="number" min="0" id="s-goal" value="' + (prefs.goal || '') + '" placeholder="Off"></label>' +
@@ -1110,6 +1238,8 @@ function openSettings() {
     setPref('goal', Math.max(0, parseInt($('s-goal').value, 10) || 0));
     setPref('shortcuts', $('s-short').value);
     setTypewriter($('s-type').checked);
+    if ($('s-theme').value !== currentTheme()) setTheme($('s-theme').value);
+    setPageFont($('s-font').value);
     applyZoom();
     scheduleLayout();
   };
@@ -1121,7 +1251,7 @@ function openHelp() {
   const alt = isMac ? '⌥' : 'Alt+';
   const rows = [
     ['Writing', [['Change line type', 'Tab / Shift+Tab'], ['Set line type directly', alt + '1 to 8'], ['Pick a line type', 'Enter on an empty line'], ['Accept a suggestion', 'Tab or Enter'], ['Split a line', 'Enter mid-line'], ['Dual dialogue', alt + 'D'], ['Parenthetical', '( on an empty dialogue line'], ['Em dash', '--'], ['Bold, italic, underline', modKey + 'B, I, U'], ['Undo, redo', modKey + 'Z, ' + (isMac ? '⇧⌘Z' : 'Ctrl+Y')]]],
-    ['Getting around', [['Every command', modKey + 'K'], ['Find and replace', modKey + 'F'], ['Scenes', alt + 'S'], ['Inspector', alt + 'I'], ['Scripts', modKey + 'O'], ['Focus mode', modKey + '.'], ['Theme', modKey + 'D'], ['Save now', modKey + 'S'], ['Print', modKey + 'P']]],
+    ['Getting around', [['Every command', modKey + 'K'], ['Find and replace', modKey + 'F'], ['Scenes', alt + 'S'], ['Inspector', alt + 'I'], ['Scripts', modKey + 'O'], ['Focus mode', modKey + '.'], ['Next part of the window', 'F6'], ['Move the chosen scene', alt + '↑ ↓'], ['Theme', modKey + 'D'], ['Save now', modKey + 'S'], ['Print', modKey + 'P']]],
     ['Working on a draft', [['Note on this line', alt + 'N'], ['Switch between alternate lines', alt + '↑ ↓'], ['Table read: play or pause', alt + 'P']]]
   ];
   openSheet('Keyboard shortcuts', '<div class="keys">' + rows.map(([h, list]) => '<section><h3>' + h + '</h3>' + list.map(([a, b]) => '<div><span>' + a + '</span><kbd>' + b + '</kbd></div>').join('') + '</section>').join('') + '</div>', { wide: true });
@@ -1144,7 +1274,8 @@ function moreMenu() {
     isPhone() && isPro() ? { label: 'Inspector', icon: 'panel-right', run: () => togglePanel('inspector', true) } : null,
     isPhone() ? { label: 'Theme', icon: 'sun', run: toggleTheme } : null,
     { label: 'New script…', icon: 'plus', run: openScripts },
-    { label: 'Import PDF, FDX, Fountain or text…', icon: 'upload', run: () => $('file-input').click() },
+    { label: 'Open PDF, FDX, Fountain or text…', icon: 'upload', run: openFromComputer },
+    { label: 'Review a co-writer’s version…', icon: 'compare', run: reviewFromFile },
     '-',
     { label: 'Find and replace', icon: 'search', hint: modKey + 'F', run: () => { setWorkspace('write'); openFind(); } },
     { label: has ? 'Remove title page' : 'Add title page', icon: 'file-text', run: toggleTitlePage },
@@ -1169,7 +1300,7 @@ function paletteCommands() {
     c(isPro() ? 'Switch to Simple mode' : 'Switch to Pro mode', '', () => setMode(isPro() ? 'simple' : 'pro'), 'mode'),
     c('Write', 'Go to the script', () => setWorkspace('write')), c('Board', 'Scene cards and structure', () => setWorkspace('board'), 'cards outline'), c('Reports', 'Scenes, cast, locations', () => setWorkspace('reports'), 'stats breakdown'),
     c('Table Read', 'Hear the script out loud', startTableRead, 'voice speech listen'), c('Focus mode', 'Hide everything but the page', () => setFocusMode(!prefs.focus)), c('Typewriter scrolling', '', () => setTypewriter(!prefs.typewriter)),
-    c('Title Page', 'Add or remove', toggleTitlePage), c('Settings', '', openSettings, 'preferences'), c('Keyboard Shortcuts', '', openHelp, 'help'), c('Daily Word Goal', '', askGoal), c('Copy Sketch Critique Prompt', 'For any AI chat', copyCritiquePrompt)
+    c('Title Page', 'Add or remove', toggleTitlePage), c('Settings', '', openSettings, 'preferences'), c('Keyboard Shortcuts', '', openHelp, 'help'), c('High contrast', 'Theme', () => setTheme('contrast'), 'accessibility theme'), c('Review a Co-writer’s Version', 'Merge changes from a file', reviewFromFile, 'merge compare collaborate'), c('Save to a File', 'Keep a copy on this computer', saveToFile, 'disk backup sync'), c('Daily Word Goal', '', askGoal), c('Copy Sketch Critique Prompt', 'For any AI chat', copyCritiquePrompt)
   ].concat(proCommands().map((x) => c(x[0], x[1], x[2], x[3])));
   TOOL_LIST.forEach((t) => list.push(c(t.label, t.note + ' (' + t.id + ')', () => openSuitePath(t.path), t.id)));
   if (layout) layout.scenes.forEach((s) => { if (s.heading.trim()) list.push(c(s.number + '. ' + WTLayout.upper(s.heading), 'Go to scene', () => { setWorkspace('write'); goToBlock(layout.elements[s.el].node); }, 'scene')); });
@@ -1189,7 +1320,8 @@ const ACTIONS = {
   find: () => ($('find-bar').hidden ? openFind() : closeFind()), undo: undo, redo: redo,
   focus: () => setFocusMode(!prefs.focus), dock: () => setDock(!document.body.hasAttribute('data-dock') || document.body.dataset.workspace !== 'write'),
   'undock-full': () => { setDock(false); setWorkspace('ideas'); }, read: () => startTableRead(),
-  rescue: () => download(WTScreenplay.buildFountain(exportDoc()), 'text/plain;charset=utf-8', fileName('fountain')), scripts: openScripts
+  rescue: () => download(WTScreenplay.buildFountain(exportDoc()), 'text/plain;charset=utf-8', fileName('fountain')), scripts: openScripts,
+  example: openExample, 'open-file': () => openFromComputer()
 };
 document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
@@ -1235,7 +1367,7 @@ window.addEventListener('keydown', (e) => {
   const take = (fn) => { e.preventDefault(); fn(); };
   if (mod && !e.altKey) {
     if (key === 'f' && !e.shiftKey) take(() => { setWorkspace('write'); openFind(); });
-    else if (key === 's') take(() => { if (saveNow('manual-save') === 'ok') say('Saved', 'success'); });
+    else if (key === 's') take(saveEverywhere);
     else if (key === 'd') take(toggleTheme);
     else if (key === 'o') take(openScripts);
     else if (key === '.') take(() => setFocusMode(!prefs.focus));
@@ -1253,6 +1385,7 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'KeyP') take(startTableRead);
     return;
   }
+  if (e.key === 'F6') take(() => nextRegion(e.shiftKey ? -1 : 1));
   if (e.key === '?' && !typing) take(openHelp);
   if (e.key === 'Escape') {
     if (!$('find-bar').hidden) take(closeFind);
@@ -1262,7 +1395,56 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// F6 walks between the parts of the window, because Tab belongs to the page.
+const REGIONS = ['topbar', 'toolbar', 'nav', 'page', 'inspector', 'board', 'reports', 'tools', 'statusbar'];
+function nextRegion(step) {
+  const open = REGIONS.map($).filter((n) => n.getClientRects().length);
+  let i = open.findIndex((n) => n.contains(document.activeElement));
+  if (i < 0) i = step > 0 ? -1 : 0;
+  const to = open[(i + step + open.length) % open.length];
+  if (to === EDITOR) { EDITOR.focus({ preventScroll: true }); if (!caretBlock()) goToBlock(currentBlock() || getFlatBlocks()[0]); announce('Script'); return; }
+  const target = Array.from(to.querySelectorAll('[role="tab"][aria-selected="true"], button, a[href], input, select, textarea, iframe')).find((n) => !n.disabled && n.getClientRects().length);
+  if (target) target.focus();
+}
+// Arrow keys move along any row of tabs.
+document.addEventListener('keydown', (e) => {
+  const tab = e.target.closest && e.target.closest('[role="tab"]');
+  if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  const row = tab.closest('[role="tablist"]');
+  const tabs = Array.from(row.querySelectorAll('[role="tab"]'));
+  const i = tabs.indexOf(tab);
+  const at = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  const label = row.getAttribute('aria-label');
+  e.preventDefault();
+  tabs[at].click();
+  // Some panels redraw their tabs when one is chosen.
+  const live = tabs[at].isConnected ? tabs[at] : document.querySelectorAll('[role="tablist"][aria-label="' + label + '"] [role="tab"]')[at];
+  if (live) live.focus();
+});
+// Alt+Up and Alt+Down move the scene that has the focus.
+document.addEventListener('keydown', (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  const item = e.target.closest && e.target.closest('.scene-row[data-scene], .card[data-scene]');
+  if (!item || /^TEXTAREA$/.test(e.target.tagName)) return;
+  e.preventDefault();
+  const list = item.closest('#nav-list, #board');
+  const from = Number(item.dataset.scene);
+  const to = from + (e.key === 'ArrowDown' ? 1 : -1);
+  if (to < 0 || to >= layout.scenes.length) return;
+  moveScene(from, to > from ? to + 1 : to);
+  if (list.id === 'board') renderBoard(); else renderNav();
+  const row = list.querySelector('.scene-row[data-scene="' + to + '"], .card[data-scene="' + to + '"] [data-b="open"]');
+  if (row) row.focus();
+  announce('Moved to ' + (to + 1) + ' of ' + layout.scenes.length);
+});
+
 let selectionFrame = 0;
+let spokenType = '';
+selectionListeners.push((block) => {
+  if (!block || document.activeElement !== EDITOR || block.className === spokenType) return;
+  spokenType = block.className;
+  announce(DISPLAY_NAMES[spokenType] || '');
+});
 selectionListeners.push((block) => {
   const type = block ? block.className : '';
   $('element-bar').querySelectorAll('[data-type]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === type)));
@@ -1340,7 +1522,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sav
 function boot() {
   onStorageHealth = (full) => { $('storage-alert').hidden = !full; };
   const saved = localStorage.getItem(THEME_KEY);
-  applyTheme(saved || (localStorage.getItem('writingtools_theme') === 'light' ? 'light' : 'dark'));
+  const suite = localStorage.getItem('writingtools_theme');
+  applyTheme(saved || (window.matchMedia('(prefers-contrast: more)').matches ? 'contrast' : suite === 'light' ? 'light' : 'dark'));
+  setPageFont(prefs.pageFont);
   $('palette-kbd').textContent = isMac ? '⌘K' : 'Ctrl K';
   if (localStorage.getItem('writingtools_courius_notes_hidden') === '1' && prefs.notesHidden === false) prefs.notesHidden = true;
   document.body.classList.toggle('notes-hidden', prefs.notesHidden);

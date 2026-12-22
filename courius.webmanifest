@@ -1,0 +1,21 @@
+{
+  "id": "./Courius.html",
+  "name": "Courius",
+  "short_name": "Courius",
+  "description": "A screenwriting studio: script editor, scene board, reports and idea tools in one app.",
+  "start_url": "./Courius.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0b0d",
+  "theme_color": "#0b0b0d",
+  "categories": ["productivity", "entertainment"],
+  "icons": [
+    { "src": "./courius-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./courius-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./courius-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./Courius.html", "accept": { "application/xml": [".fdx"], "text/plain": [".fountain"] } }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" }
+}

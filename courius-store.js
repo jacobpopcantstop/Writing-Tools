@@ -64,6 +64,8 @@ const DEFAULT_PREFS = {
   smartQuotes: false,
   notesHidden: false,
   goal: 0,
+  pageFont: 'courier',   // courier | legible, on screen only
+  copySnooze: 0,
   shortcuts: '',
   voices: {}
 };

@@ -7,7 +7,8 @@
   <title>Courius</title>
   <meta name="description" content="A screenwriting studio: script editor, scene board, reports and idea tools in one app. Exports PDF, FDX, Fountain and RTF.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect x=%225%22 y=%2230%22 width=%2290%22 height=%2265%22 rx=%225%22 fill=%22%23000000%22/><rect x=%225%22 y=%2210%22 width=%2290%22 height=%2225%22 fill=%22%23000000%22/><rect x=%225%22 y=%2210%22 width=%2218%22 height=%2225%22 fill=%22%23fd19c8%22 transform=%22skewX(-15)%22/><rect x=%2228%22 y=%2210%22 width=%2218%22 height=%2225%22 fill=%22%23fd19c8%22 transform=%22skewX(-15)%22/><rect x=%2251%22 y=%2210%22 width=%2218%22 height=%2225%22 fill=%22%23fd19c8%22 transform=%22skewX(-15)%22/><rect x=%2274%22 y=%2210%22 width=%2218%22 height=%2225%22 fill=%22%23fd19c8%22 transform=%22skewX(-15)%22/><line x1=%2215%22 y1=%2250%22 x2=%2285%22 y2=%2250%22 stroke=%22%23fd19c8%22 stroke-width=%223%22/><line x1=%2215%22 y1=%2265%22 x2=%2270%22 y2=%2265%22 stroke=%22%23fd19c8%22 stroke-width=%222%22/><line x1=%2215%22 y1=%2280%22 x2=%2255%22 y2=%2280%22 stroke=%22%23fd19c8%22 stroke-width=%222%22/></svg>">
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="courius-touch.png">
+  <link rel="manifest" href="courius.webmanifest">
   <link rel="preload" href="fonts/courier-prime-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="shared-fonts.css">
   <link rel="stylesheet" href="courius.css">
@@ -23,6 +24,7 @@
   <script src="courius-format.js"></script>
   <script src="courius-pdf.js"></script>
   <script src="courius-pdf-import.js"></script>
+  <script src="courius-merge.js"></script>
 </head>
 <body data-mode="simple" data-workspace="write" data-view="pages" data-theme="dark">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -39,7 +41,8 @@
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
-<symbol id="i-sepia" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+<symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 7l6-1M12 12h9M12 17l6 1"/></symbol>
+  <symbol id="i-sepia" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
 <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
@@ -90,7 +93,8 @@
       <button type="button" data-ws="ideas"><svg class="i" aria-hidden="true"><use href="#i-ideas"/></svg><span>Ideas</span></button>
       <button type="button" data-ws="reports" class="pro"><svg class="i" aria-hidden="true"><use href="#i-reports"/></svg><span>Reports</span></button>
     </nav>
-    <span id="save-status" role="status">Ready</span>
+    <span id="save-status">Ready</span>
+    <button type="button" id="file-chip" hidden></button>
     <div class="seg" id="mode-switch" role="group" aria-label="Mode">
       <button type="button" data-mode-set="simple" title="Just the page and the essentials">Simple</button>
       <button type="button" data-mode-set="pro" title="Board, reports, revisions, breakdown and more">Pro</button>
@@ -101,10 +105,17 @@
     <button type="button" class="icon-btn" id="more-btn" aria-label="More" title="More" aria-haspopup="menu"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
   </header>
 
-  <div id="storage-alert" class="alert" hidden>
+  <main>
+  <div id="storage-alert" class="alert" role="alert" hidden>
     <span>This browser’s storage is full, so new changes are <strong>not being saved</strong>. Download a copy now, then delete old scripts.</span>
     <button type="button" class="btn" data-act="rescue">Download a copy</button>
     <button type="button" class="btn" data-act="scripts">Manage scripts</button>
+  </div>
+
+  <div id="copy-alert" class="alert calm" role="status" hidden>
+    <span></span>
+    <button type="button" class="btn" data-act="keep-copy">Download a copy</button>
+    <button type="button" class="btn" data-act="copy-later">Later</button>
   </div>
 
   <div id="toolbar" role="toolbar" aria-label="Script">
@@ -138,18 +149,22 @@
   </div>
 
   <div id="body">
-    <aside id="nav" aria-label="Navigator">
-      <div class="tabs" id="nav-tabs" role="tablist">
-        <button type="button" role="tab" data-nav="scenes">Scenes</button>
-        <button type="button" role="tab" data-nav="cast">Cast</button>
-        <button type="button" role="tab" data-nav="notes">Notes</button>
+    <section id="nav" aria-label="Navigator">
+      <div class="tabs" id="nav-tabs">
+        <div role="tablist" aria-label="Navigator">
+          <button type="button" role="tab" data-nav="scenes" aria-controls="nav-list">Scenes</button>
+          <button type="button" role="tab" data-nav="cast" aria-controls="nav-list">Cast</button>
+          <button type="button" role="tab" data-nav="notes" aria-controls="nav-list">Notes</button>
+        </div>
         <button type="button" class="icon-btn close" data-act="nav" aria-label="Close navigator"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
       <input type="search" id="nav-filter" class="field" placeholder="Filter scenes" aria-label="Filter">
-      <div id="nav-list"></div>
-    </aside>
+      <div id="nav-list" role="tabpanel" aria-label="Navigator"></div>
+    </section>
 
-    <section id="write">
+    <section id="write" aria-label="Script">
+      <h1 class="sr-only">Script</h1>
+      <p id="page-help" class="sr-only">Enter starts a new line and Tab changes what kind of line it is. F6 leaves the page.</p>
       <form id="find-bar" hidden aria-label="Find and replace">
         <div>
           <input id="find-query" class="field" type="text" placeholder="Find" autocomplete="off" aria-label="Find">
@@ -172,36 +187,47 @@
           <label><input type="checkbox" id="find-whole"> Whole word</label>
         </div>
       </form>
-      <main id="editor-container">
+      <div id="editor-container">
         <div id="desk">
           <div id="sheets" aria-hidden="true"></div>
-          <div id="page" contenteditable="true" spellcheck="true" autocorrect="on" role="textbox" aria-multiline="true" aria-label="Script"></div>
+          <div id="page" contenteditable="true" spellcheck="true" autocorrect="on" tabindex="0" role="textbox" aria-multiline="true" aria-autocomplete="list" aria-label="Script" aria-describedby="page-help"></div>
+          <div id="welcome" hidden>
+            <p>Type a scene heading to begin, or:</p>
+            <button type="button" class="btn" data-act="example">See an example</button>
+            <button type="button" class="btn" data-act="scripts">Pick a format</button>
+            <button type="button" class="btn" data-act="open-file">Open a script</button>
+          </div>
         </div>
-        <div id="notes-layer" aria-label="Sticky notes"></div>
-      </main>
+        <div id="notes-layer" role="group" aria-label="Sticky notes"></div>
+      </div>
       <div id="read-bar" hidden></div>
     </section>
 
-    <aside id="inspector" aria-label="Inspector">
-      <div class="tabs" id="inspector-tabs" role="tablist">
-        <button type="button" role="tab" data-ins="scene">Scene</button>
-        <button type="button" role="tab" data-ins="revise">Revise</button>
-        <button type="button" role="tab" data-ins="drafts">Drafts</button>
-        <button type="button" role="tab" data-ins="check">Check</button>
+    <section id="inspector" aria-label="Inspector">
+      <div class="tabs" id="inspector-tabs">
+        <div role="tablist" aria-label="Inspector">
+        <button type="button" role="tab" aria-controls="inspector-body" data-ins="scene">Scene</button>
+        <button type="button" role="tab" aria-controls="inspector-body" data-ins="revise">Revise</button>
+        <button type="button" role="tab" aria-controls="inspector-body" data-ins="drafts">Drafts</button>
+        <button type="button" role="tab" aria-controls="inspector-body" data-ins="check">Check</button>
+        </div>
         <button type="button" class="icon-btn close" data-act="inspector" aria-label="Close inspector"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
       </div>
-      <div id="inspector-body"></div>
-    </aside>
+      <div id="inspector-body" role="tabpanel" aria-label="Inspector"></div>
+    </section>
 
     <section id="board" aria-label="Board"></section>
     <section id="reports" aria-label="Reports"></section>
 
     <section id="tools" aria-label="Idea tools">
-      <div class="tabs" id="tool-tabs" role="tablist"></div>
+      <h1 class="sr-only">Idea tools</h1>
+      <div class="tabs" id="tool-tabs"></div>
       <div id="tool-frames"></div>
       <div id="tool-clip" hidden></div>
     </section>
   </div>
+
+  </main>
 
   <footer id="statusbar">
     <span id="page-count">Page 1 of 1</span>
@@ -215,6 +241,7 @@
   </footer>
 </div>
 
+<div id="sr-live" class="sr-only" role="status"></div>
 <div id="autocomplete-dropdown" role="listbox" aria-label="Suggestions"></div>
 <div id="menu" class="menu" role="menu" hidden></div>
 <dialog id="sheet"></dialog>
@@ -225,6 +252,8 @@
 <script src="courius-editor.js"></script>
 <script src="courius-app.js"></script>
 <script src="courius-pro.js"></script>
+<script src="courius-review.js"></script>
+<script src="courius-files.js"></script>
 <script src="shared-command-palette.js"></script>
 <script>boot();</script>
 </body>

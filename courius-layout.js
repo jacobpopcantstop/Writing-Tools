@@ -734,7 +734,7 @@
     var ops = [];
     var i;
     for (i = 0; i < s; i += 1) ops.push({ op: 'same', a: A[i], b: B[i] });
-    if (n * m > 9000000) {
+    if (n * m > 25000000) {
       for (i = s; i < ea; i += 1) ops.push({ op: 'del', a: A[i] });
       for (i = s; i < eb; i += 1) ops.push({ op: 'add', b: B[i] });
     } else {

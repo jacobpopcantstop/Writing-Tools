@@ -88,7 +88,7 @@
         </div>
         
         <!-- Compact Medals -->
-        <div class="flex items-center gap-3 px-4 py-1 rounded-full border border-black/5 dark:border-white/10 bg-black/5 dark:bg-white/5" title="Twists for this topic: 3 for bronze, 4 for silver, 5 for gold" aria-label="Twist goal: 3 bronze, 4 silver, 5 gold">
+        <div class="flex items-center gap-3 px-4 py-1 rounded-full border border-black/5 dark:border-white/10 bg-black/5 dark:bg-white/5" role="img" title="Twists for this topic: 3 for bronze, 4 for silver, 5 for gold" aria-label="Twist goal: 3 bronze, 4 silver, 5 gold">
             <div id="medal-bronze" class="transition-all duration-500 opacity-20 scale-75 grayscale"><i data-lucide="medal" class="w-5 h-5 text-[#cd7f32]"></i></div>
             <div id="medal-silver" class="transition-all duration-500 opacity-20 scale-75 grayscale"><i data-lucide="medal" class="w-5 h-5 text-[#c0c0c0]"></i></div>
             <div id="medal-gold" class="transition-all duration-500 opacity-20 scale-75 grayscale"><i data-lucide="medal" class="w-5 h-5 text-neonYellow"></i></div>
@@ -159,12 +159,14 @@
                     type="text"
                     id="twist-input"
                     placeholder="Twist for..."
+                    aria-label="Your twist"
                     class="w-full pl-20 pr-12 py-4 text-lg font-medium rounded-xl bg-transparent border-2 border-black/20 dark:border-white/20 focus:border-neonPink dark:focus:border-neonPink shadow-sm focus:shadow-[0_0_20px_rgba(253,25,200,0.2)] outline-none transition-all placeholder:text-black/30 dark:placeholder:text-white/30 disabled:opacity-50"
                     autocomplete="off"
                 />
                 <button 
                     type="submit" 
                     id="btn-add"
+                    aria-label="Add twist"
                     class="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-neonPink text-white disabled:opacity-0 disabled:scale-75 transition-all hover:bg-neonPurple"
                     disabled
                 >
@@ -247,7 +249,7 @@
     </div>
 
     <!-- Notification Toast -->
-    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-black text-white dark:bg-white dark:text-black px-4 py-2 rounded-full shadow-xl text-sm font-bold opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    <div id="toast" role="status" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-black text-white dark:bg-white dark:text-black px-4 py-2 rounded-full shadow-xl text-sm font-bold opacity-0 pointer-events-none transition-opacity duration-300 z-50">
         Copied to clipboard!
     </div>
 
@@ -701,9 +703,10 @@
                     state.topics = [{ text: specificTitle, description: 'Wikipedia is out of reach right now, but the topic still works.', related: [] }];
                 } else {
                     const names = OFFLINE_TOPICS.map((t) => t[0]);
+                    notifyPersistence('Wikipedia is out of reach, so these topics are built in');
                     state.topics = pickFreshTitles(names, 3, recentExclusions).map((name) => ({
                         text: name,
-                        description: OFFLINE_TOPICS.find((t) => t[0] === name)[1] + ' (From the built-in list, because Wikipedia is out of reach.)',
+                        description: OFFLINE_TOPICS.find((t) => t[0] === name)[1],
                         related: []
                     }));
                 }
@@ -748,13 +751,23 @@
                     : 'bg-transparent border-black/20 dark:border-white/20 hover:border-neonPurple dark:hover:border-neonPurple'}`;
                 
                 div.onclick = () => selectTopic(idx);
+                div.tabIndex = 0;
+                div.setAttribute('role', 'button');
+                div.setAttribute('aria-pressed', String(isSelected));
+                div.onkeydown = (e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    selectTopic(idx);
+                    const again = grid.children[idx];
+                    if (again) again.focus();
+                };
 
                 div.innerHTML = `
                     ${isSelected ? `
                     <div class="absolute -top-3 -right-3 bg-neonYellow text-black border-2 border-black rounded-full p-0.5 shadow-sm z-10">
                         <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                     </div>` : ''}
-                    <h3 class="font-bold text-sm leading-tight mb-2 line-clamp-2">${escapeHtml(topic.text)}</h3>
+                    <p class="font-bold text-sm leading-tight mb-2 line-clamp-2">${escapeHtml(topic.text)}</p>
                     ${!isSelected ? `<p class="text-xs opacity-60 line-clamp-2 leading-relaxed font-medium">${escapeHtml(topic.description)}</p>` : ''}
                 `;
                 grid.appendChild(div);

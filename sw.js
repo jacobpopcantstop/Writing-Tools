@@ -1,4 +1,4 @@
-const WT_CACHE_NAME = 'writingtools-static-v13';
+const WT_CACHE_NAME = 'writingtools-static-v14';
 const WT_CORE_ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,9 @@ const WT_CORE_ASSETS = [
   './courius-format.js',
   './courius-pdf.js',
   './courius-pdf-import.js',
+  './courius-merge.js',
+  './courius-review.js',
+  './courius-files.js',
   './courius-drafts.js',
   './courius-store.js',
   './courius-editor.js',
@@ -46,11 +49,27 @@ const WT_CORE_ASSETS = [
   './fonts/courier-prime-latin-ext-400-italic.woff2',
   './fonts/courier-prime-latin-ext-700-normal.woff2',
   './fonts/courier-prime-latin-ext-700-italic.woff2',
+  './fonts/atkinson-hyperlegible-mono-latin-400-normal.woff2',
+  './fonts/atkinson-hyperlegible-mono-latin-400-italic.woff2',
+  './fonts/atkinson-hyperlegible-mono-latin-700-normal.woff2',
+  './fonts/atkinson-hyperlegible-mono-latin-700-italic.woff2',
+  './fonts/atkinson-hyperlegible-mono-latin-ext-400-normal.woff2',
+  './fonts/atkinson-hyperlegible-mono-latin-ext-400-italic.woff2',
+  './fonts/atkinson-hyperlegible-mono-latin-ext-700-normal.woff2',
+  './fonts/atkinson-hyperlegible-mono-latin-ext-700-italic.woff2',
   './fonts/CourierPrime-Regular.ttf',
   './fonts/CourierPrime-Bold.ttf',
   './fonts/CourierPrime-Italic.ttf',
   './fonts/CourierPrime-BoldItalic.ttf',
   './manifest.webmanifest',
+  './courius.webmanifest',
+  './courius-192.png',
+  './courius-512.png',
+  './courius-maskable.png',
+  './courius-touch.png',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-touch.png',
   './icon-192.svg',
   './icon-512.svg'
 ];
