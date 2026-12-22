@@ -575,7 +575,7 @@ function renderReports() {
   const longest = r.scenes.reduce((n, s) => Math.max(n, s.eighths), 1);
   const columns = r.scenes.map((s, i) => '<button type="button" data-scene="' + i + '" style="--h:' + Math.max(2, s.eighths / longest * 100) + '%" data-tip="' + escapeHtml(s.number + '. ' + (s.location || 'Untitled') + '\n' + WTLayout.formatEighths(s.eighths) + ' pages\n' + Math.round(s.dialogueWords / Math.max(1, s.dialogueWords + s.actionWords) * 100) + '% dialogue') + '" aria-label="Scene ' + escapeHtml(s.number) + ', ' + WTLayout.formatEighths(s.eighths) + ' pages"><i></i></button>').join('');
   const data = reportTable(reportTab, r);
-  root.innerHTML = '<div class="page-head"><h1>Reports</h1></div><div class="tiles">' +
+  root.innerHTML = '<div class="page-head"><h1>Reports</h1><span class="grow"></span><button type="button" class="btn" data-writing>' + icon('flag') + 'Your writing</button></div><div class="tiles">' +
     tile('Pages', WTLayout.formatEighths(layout.eighths), layout.pages.length + (layout.pages.length === 1 ? ' sheet' : ' sheets')) + tile('Runtime', runtime(r.seconds).replace('~', ''), 'at a page a minute') +
     tile('Scenes', r.scenes.length, r.locations.length + (r.locations.length === 1 ? ' location' : ' locations')) + tile('Speaking parts', r.cast.length, r.speeches + ' speeches') +
     tile('Dialogue', talk + '%', 'of ' + (r.dialogueWords + r.actionWords).toLocaleString() + ' words') + '</div>' +
@@ -624,6 +624,7 @@ function followLink(link) {
 $('reports').addEventListener('click', (e) => {
   const tab = e.target.closest('[data-report]');
   if (tab) { reportTab = tab.dataset.report; renderReports(); return; }
+  if (e.target.closest('[data-writing]')) { openWriting(); return; }
   if (e.target.closest('[data-csv]')) {
     const d = reportTable(reportTab, getReport());
     // A leading = + - @ would run as a formula in a spreadsheet.
@@ -669,6 +670,8 @@ function showTip(target) {
   if (!target) { TIP.hidden = true; return; }
   const [first, ...rest] = target.dataset.tip.split('\n');
   TIP.innerHTML = '<strong>' + escapeHtml(first) + '</strong>' + rest.map((l) => '<span>' + escapeHtml(l) + '</span>').join('');
+  // A dialog is drawn above the rest of the page, so the tip goes inside it.
+  (target.closest('dialog') || document.body).appendChild(TIP);
   TIP.hidden = false;
   const r = target.getBoundingClientRect();
   TIP.style.left = Math.max(8, Math.min(r.left + r.width / 2 - TIP.offsetWidth / 2, window.innerWidth - TIP.offsetWidth - 8)) + 'px';

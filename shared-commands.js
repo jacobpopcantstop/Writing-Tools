@@ -20,7 +20,7 @@
         })
       : [
           { id: 'open-synax', title: 'Open Synax', desc: 'Word & comedy collision generator', keys: 'idea concept synax', run: function () { openTool('Synax.html'); } },
-          { id: 'open-thisbutthat', title: 'Open ThisButThat', desc: 'Twist trending or custom topics', keys: 'twist premise thisbutthat', run: function () { openTool('ThisButThat.html'); } },
+          { id: 'open-twists', title: 'Open Twists', desc: 'Bend trending or custom topics, in Synax', keys: 'twist premise thisbutthat', run: function () { openTool('Synax.html#twists'); } },
           { id: 'open-joterie', title: 'Open Joterie', desc: 'Timed brainstorm sprints', keys: 'joterie jot cards harvest', run: function () { openTool('Joterie.html'); } },
           { id: 'open-beathive', title: 'Open BeatHive', desc: 'Premise inbox + sketch game ladders', keys: 'structure sketch game ladder premise inbox beathive', run: function () { openTool('BeatHive.html'); } },
           { id: 'open-courius', title: 'Open Courius', desc: 'Screenplay editor: dual dialogue, notes, FDX/RTF/Fountain', keys: 'screenplay courius', run: function () { openTool('Courius.html'); } },

@@ -247,7 +247,6 @@ function loadEditor(html) {
   revealCaret = false;
   relayout();
   refreshDocName();
-  startDay();
   STATUS.textContent = 'Saved';
   docListeners.forEach((fn) => fn());
 }
@@ -397,13 +396,14 @@ async function renameScript(id) {
   Object.assign(docs.find((d) => d.id === id), { name: String(name).slice(0, 80), auto: false });
   saveDocs(docs);
   refreshDocName();
+  if (id === getActiveDocId()) scheduleSave();
 }
 function duplicateScript(id) {
   const docs = getDocs();
   const at = docs.findIndex((d) => d.id === id);
   if (at < 0) return;
   const html = id === getActiveDocId() ? getEditorHtmlForStorage() : getDocContent(id);
-  const copy = Object.assign({}, docs[at], { id: newDocId(), copiedAt: 0, name: (docs[at].name || 'Untitled Script').slice(0, 70) + ' copy', auto: false, updatedAt: Date.now() });
+  const copy = Object.assign({}, docs[at], { id: newDocId(), copiedAt: 0, live: undefined, name: (docs[at].name || 'Untitled Script').slice(0, 70) + ' copy', auto: false, updatedAt: Date.now() });
   if (!setDocContent(copy.id, html)) { say('Storage is full, so the script could not be duplicated.', 'error'); return; }
   docs.splice(at + 1, 0, copy);
   saveDocs(docs);
@@ -432,6 +432,7 @@ async function deleteScript(id) {
   }
   Drafts.removeForDoc(id).catch(() => {});
   FileStore.remove(id).catch(() => {});
+  forgetLive(id);
   say('Deleted. A copy is in Recovery if you change your mind.');
 }
 
@@ -450,9 +451,9 @@ function openScripts() {
   const docs = getDocs().slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   const rows = docs.map((d) => {
     const active = d.id === getActiveDocId();
-    const words = String(active ? getEditorHtmlForStorage() : getDocContent(d.id)).replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+    const words = d.words != null ? d.words : String(active ? getEditorHtmlForStorage() : getDocContent(d.id)).replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
     return '<li class="' + (active ? 'on' : '') + '" data-id="' + escapeHtml(d.id) + '"><button type="button" class="row-main" data-do="open"><strong>' + escapeHtml(d.name || 'Untitled Script') + '</strong>' +
-      '<span>' + (d.pages ? d.pages + (d.pages === 1 ? ' page' : ' pages') + ' · ' : '') + words.toLocaleString() + ' words · ' + escapeHtml(ago(d.updatedAt)) + '</span></button>' +
+      '<span>' + (d.pages ? d.pages + (d.pages === 1 ? ' page' : ' pages') + ' · ' : '') + words.toLocaleString() + ' words · ' + escapeHtml(ago(d.updatedAt)) + (d.live ? ' · written together' : '') + '</span></button>' +
       '<button type="button" class="icon-btn" data-do="rename" title="Rename">' + icon('pencil') + '</button>' +
       '<button type="button" class="icon-btn" data-do="copy" title="Duplicate">' + icon('copy') + '</button>' +
       '<button type="button" class="icon-btn" data-do="delete" title="Delete">' + icon('trash') + '</button></li>';
@@ -479,7 +480,7 @@ function openScripts() {
 function openRecovery() {
   const imports = WTCourius.getImportHistory().map((x) => ({ name: 'From ' + x.source, at: x.createdAt, html: x.payload }));
   const reasons = { 'save-conflict': 'Conflict with another tab', 'remote-sync': 'Before syncing from another tab', 'deleted-script': 'Deleted script', 'pre-reset': 'Before clearing' };
-  const snaps = getSnapshotList().map((x) => ({ name: (x.meta && x.meta.name) || reasons[x.reason] || String(x.reason).replace(/-/g, ' '), at: x.at, html: x.payload }));
+  const snaps = getSnapshotList().map((x) => ({ name: (x.meta && x.meta.name) || reasons[x.reason] || String(x.reason).replace(/-/g, ' '), at: x.at, html: WTPack.unpack(String(x.payload || '')) }));
   const all = snaps.concat(imports).filter((x) => x.html).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 40);
   openSheet('Recovery', all.length ? '<p class="muted">Safety copies Courius made for you, plus everything other tools sent over. Opening one adds it as a new script.</p><ul class="rows">' + all.map((x, i) => {
     const text = x.html.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1023,33 +1024,7 @@ function wireSceneDrag(list, axis) {
 }
 wireSceneDrag($('nav-list'), 'y');
 
-// ===== Status bar, goal, sprint timer =====
-
-const DAY_KEY = 'writingtools_courius_day_v1';
-function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-function startDay() {
-  if (!layout) return;
-  let day = readJson(DAY_KEY, null);
-  if (!day || day.date !== today()) day = { date: today(), from: {}, now: {} };
-  const id = getActiveDocId();
-  const words = getReport().words;
-  if (day.from[id] == null) day.from[id] = words;
-  day.now[id] = words;
-  safeSet(DAY_KEY, JSON.stringify(day));
-}
-function wordsToday() {
-  const day = readJson(DAY_KEY, null);
-  if (!day || day.date !== today()) { startDay(); return 0; }
-  day.now[getActiveDocId()] = getReport().words;
-  return Math.max(0, Object.keys(day.from).reduce((n, id) => n + (day.now[id] || 0) - day.from[id], 0));
-}
-async function askGoal() {
-  const v = await ask({ title: 'Daily word goal', text: 'Counts words you add today across all scripts. Use 0 to turn it off.', value: String(prefs.goal || 500), ok: 'Set goal' });
-  if (v == null) return;
-  setPref('goal', Math.max(0, parseInt(v, 10) || 0));
-  startDay();
-  renderStatus();
-}
+// ===== Status bar and sprint timer =====
 
 function renderStatus() {
   if (!layout) return;
@@ -1090,7 +1065,7 @@ function drawTimer() {
   if (Timer.endsAt && s <= 0) ringTimer();
 }
 function runTimer(on) {
-  if (on) { if (Timer.left <= 0) Timer.left = 1500; Timer.endsAt = Date.now() + Timer.left * 1000; } else { Timer.left = timerLeft(); Timer.endsAt = 0; }
+  if (on) { if (Timer.left <= 0) Timer.left = 1500; Timer.wrote = wordsToday(); Timer.endsAt = Date.now() + Timer.left * 1000; } else { Timer.left = timerLeft(); Timer.endsAt = 0; }
   clearInterval(Timer.tick);
   if (Timer.endsAt) Timer.tick = setInterval(drawTimer, 500);
   safeSet(TIMER_KEY, JSON.stringify({ duration: Timer.left, isRunning: !!Timer.endsAt, updatedAt: Date.now() }));
@@ -1100,7 +1075,8 @@ function ringTimer() {
   Timer.left = 1500;
   Timer.endsAt = 0;
   runTimer(false);
-  say('Sprint finished', 'success');
+  const wrote = Timer.wrote == null ? 0 : wordsToday() - Timer.wrote;
+  say(wrote > 0 ? 'Sprint finished: ' + plural(wrote, 'word') : 'Sprint finished', 'success');
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     [660, 880, 660].forEach((f, i) => {
@@ -1129,8 +1105,7 @@ $('writing-timer-btn').addEventListener('dblclick', async () => {
 const TOOL_LIST = [
   { id: 'BeatHive', path: 'BeatHive.html', label: 'Beats', note: 'Premises and beat ladders' },
   { id: 'Joterie', path: 'Joterie.html', label: 'Brainstorm', note: 'Timed jotting' },
-  { id: 'Synax', path: 'Synax.html', label: 'Words', note: 'Word sparks' },
-  { id: 'ThisButThat', path: 'ThisButThat.html', label: 'Twists', note: 'This, but that' },
+  { id: 'Synax', path: 'Synax.html', label: 'Words and twists', note: 'Word sparks, and this but that' },
   { id: 'FeedbackForm', path: 'FeedbackForm.html', label: 'Feedback', note: 'Notes on a draft' }
 ];
 const Tools = { active: 'BeatHive', frames: {} };
@@ -1142,19 +1117,22 @@ $('tool-tabs').addEventListener('click', (e) => { const b = e.target.closest('[d
 
 function toolById(id) {
   const key = String(id || '').toLowerCase().replace(/\.html.*$/, '').replace(/^.*\//, '');
-  return TOOL_LIST.find((t) => t.id.toLowerCase() === key);
+  return TOOL_LIST.find((t) => t.id.toLowerCase() === (isTwists(key) ? 'synax' : key));
 }
+// Twists used to be a page of its own, and old links still ask for it.
+const isTwists = (id) => /^(thisbutthat|twists)\b/i.test(String(id || ''));
 function openTool(id) {
   const tool = toolById(id) || TOOL_LIST[0];
+  const src = tool.path + '?embed=1' + (isTwists(id) ? '#twists' : '');
   Tools.active = tool.id;
   safeSet('writingtools_theme', isDarkTheme(currentTheme()) ? 'dark' : 'light');
   if (!Tools.frames[tool.id]) {
     const f = document.createElement('iframe');
-    f.src = tool.path + '?embed=1';
+    f.src = src;
     f.title = tool.label;
     $('tool-frames').appendChild(f);
     Tools.frames[tool.id] = f;
-  }
+  } else if (isTwists(id)) Tools.frames[tool.id].contentWindow.location.replace(new URL(src, location.href));
   Object.keys(Tools.frames).forEach((k) => { Tools.frames[k].hidden = k !== tool.id; });
   $('tool-tabs').querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tool === tool.id)));
   if (document.body.dataset.workspace === 'ideas') history.replaceState(null, '', location.pathname + location.search + '#ideas/' + tool.id.toLowerCase());
@@ -1172,10 +1150,11 @@ function setDock(on, tool) {
 function openSuitePath(path) {
   const name = String(path || '').split(/[?#]/)[0].replace(/^.*\//, '');
   if (/^Courius\.html$/i.test(name)) { consumeOpenRequest(); setWorkspace('write'); return; }
-  const tool = toolById(name);
+  const tool = /#twists$/i.test(path) ? toolById('twists') : toolById(name);
+  const id = tool && (/#twists$/i.test(path) || isTwists(name)) ? 'Twists' : tool && tool.id;
   if (!tool) { window.open(path, '_blank', 'noopener'); return; }
-  if (document.body.hasAttribute('data-dock') && document.body.dataset.workspace === 'write') openTool(tool.id);
-  else setWorkspace('ideas', tool.id);
+  if (document.body.hasAttribute('data-dock') && document.body.dataset.workspace === 'write') openTool(id);
+  else setWorkspace('ideas', id);
 }
 let clipText = '';
 window.addEventListener('message', (e) => {
@@ -1227,7 +1206,6 @@ function openSettings() {
     '<label>Page font on screen<select class="field" id="s-font"><option value="courier">Courier Prime</option><option value="legible"' + (prefs.pageFont === 'legible' ? ' selected' : '') + '>Atkinson Hyperlegible</option></select></label></div><p class="muted">Atkinson Hyperlegible is drawn for low vision. Pages break in the same places, and exports stay in Courier.</p>' +
     '<h3>Writing</h3>' + tick('s-flow', 'Show page breaks as you write', prefs.view === 'pages') + tick('s-type', 'Typewriter scrolling', prefs.typewriter, 'Keeps the line you are on near the middle') +
     tick('s-smart', 'Curly quotes', prefs.smartQuotes) +
-    '<label>Daily word goal<input class="field" type="number" min="0" id="s-goal" value="' + (prefs.goal || '') + '" placeholder="Off"></label>' +
     '<label>Typing shortcuts, one per line<textarea class="field" id="s-short" rows="4" placeholder="bt = bartender&#10;sfx = SOUND EFFECT:">' + escapeHtml(prefs.shortcuts) + '</textarea></label></div>', {
     foot: '<button type="button" class="btn primary" id="s-save">Done</button>'
   }).then(() => {});
@@ -1235,7 +1213,6 @@ function openSettings() {
     setDocSettings({ autoContd: $('s-contd').checked, sceneNumbers: $('s-num').checked, boldHeadings: $('s-bold').checked, paper: $('s-paper').value, target: Math.max(0, parseInt($('s-target').value, 10) || 0) });
     setPref('view', $('s-flow').checked ? 'pages' : 'flow');
     setPref('smartQuotes', $('s-smart').checked);
-    setPref('goal', Math.max(0, parseInt($('s-goal').value, 10) || 0));
     setPref('shortcuts', $('s-short').value);
     setTypewriter($('s-type').checked);
     if ($('s-theme').value !== currentTheme()) setTheme($('s-theme').value);
@@ -1275,12 +1252,13 @@ function moreMenu() {
     isPhone() ? { label: 'Theme', icon: 'sun', run: toggleTheme } : null,
     { label: 'New script…', icon: 'plus', run: openScripts },
     { label: 'Open PDF, FDX, Fountain or text…', icon: 'upload', run: openFromComputer },
+    { label: 'Write together…', icon: 'users', run: openLive },
     { label: 'Review a co-writer’s version…', icon: 'compare', run: reviewFromFile },
     '-',
     { label: 'Find and replace', icon: 'search', hint: modKey + 'F', run: () => { setWorkspace('write'); openFind(); } },
     { label: has ? 'Remove title page' : 'Add title page', icon: 'file-text', run: toggleTitlePage },
     { label: 'Table read', icon: 'voice', run: () => startTableRead() },
-    { label: 'Daily word goal…', icon: 'flag', run: askGoal },
+    { label: 'Your writing and goal…', icon: 'flag', run: openWriting },
     '-',
     { label: 'Settings', icon: 'settings', run: openSettings },
     { label: 'Keyboard shortcuts', icon: 'keyboard', hint: '?', run: openHelp },
@@ -1300,9 +1278,10 @@ function paletteCommands() {
     c(isPro() ? 'Switch to Simple mode' : 'Switch to Pro mode', '', () => setMode(isPro() ? 'simple' : 'pro'), 'mode'),
     c('Write', 'Go to the script', () => setWorkspace('write')), c('Board', 'Scene cards and structure', () => setWorkspace('board'), 'cards outline'), c('Reports', 'Scenes, cast, locations', () => setWorkspace('reports'), 'stats breakdown'),
     c('Table Read', 'Hear the script out loud', startTableRead, 'voice speech listen'), c('Focus mode', 'Hide everything but the page', () => setFocusMode(!prefs.focus)), c('Typewriter scrolling', '', () => setTypewriter(!prefs.typewriter)),
-    c('Title Page', 'Add or remove', toggleTitlePage), c('Settings', '', openSettings, 'preferences'), c('Keyboard Shortcuts', '', openHelp, 'help'), c('High contrast', 'Theme', () => setTheme('contrast'), 'accessibility theme'), c('Review a Co-writer’s Version', 'Merge changes from a file', reviewFromFile, 'merge compare collaborate'), c('Save to a File', 'Keep a copy on this computer', saveToFile, 'disk backup sync'), c('Daily Word Goal', '', askGoal), c('Copy Sketch Critique Prompt', 'For any AI chat', copyCritiquePrompt)
+    c('Title Page', 'Add or remove', toggleTitlePage), c('Settings', '', openSettings, 'preferences'), c('Keyboard Shortcuts', '', openHelp, 'help'), c('High contrast', 'Theme', () => setTheme('contrast'), 'accessibility theme'), c('Write Together', 'Invite someone, or join them', openLive, 'live share collaborate co-write google drive folder link'), c('Review a Co-writer’s Version', 'Merge changes from a file', reviewFromFile, 'merge compare collaborate'), c('Save to a File', 'Keep a copy on this computer', saveToFile, 'disk backup sync'), c('Your Writing', 'Words and time by day, streak and daily goal', openWriting, 'daily word goal stats statistics streak progress productivity'), c('Copy Sketch Critique Prompt', 'For any AI chat', copyCritiquePrompt)
   ].concat(proCommands().map((x) => c(x[0], x[1], x[2], x[3])));
   TOOL_LIST.forEach((t) => list.push(c(t.label, t.note + ' (' + t.id + ')', () => openSuitePath(t.path), t.id)));
+  list.push(c('Twists', 'Bend a trending topic: this, but that', () => openSuitePath('Synax.html#twists'), 'thisbutthat premise topic wikipedia'));
   if (layout) layout.scenes.forEach((s) => { if (s.heading.trim()) list.push(c(s.number + '. ' + WTLayout.upper(s.heading), 'Go to scene', () => { setWorkspace('write'); goToBlock(layout.elements[s.el].node); }, 'scene')); });
   return list;
 }
@@ -1341,7 +1320,7 @@ $('more-btn').addEventListener('click', moreMenu);
 $('theme-btn').addEventListener('click', toggleTheme);
 $('palette-btn').addEventListener('click', () => WTCommandPalette.open());
 $('notes-toggle').addEventListener('click', () => { setNotesHidden(!prefs.notesHidden); renderStatus(); });
-$('goal-btn').addEventListener('click', askGoal);
+$('goal-btn').addEventListener('click', () => openWriting());
 $('zoom').addEventListener('change', () => { setPref('zoom', $('zoom').value); applyZoom(); });
 
 $('find-bar').addEventListener('submit', (e) => e.preventDefault());
@@ -1500,6 +1479,7 @@ if (window.visualViewport) {
 // Links from the hub: #new, #new/feature, #script/<id>, #simple, #pro, and
 // the workspaces, such as #board or #ideas/synax.
 function route() {
+  if (routeLive()) return;
   const go = location.hash.match(/^#(new|script|simple|pro)(?:\/([\w-]+))?$/i);
   if (go) {
     const what = go[1].toLowerCase();

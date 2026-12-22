@@ -517,6 +517,7 @@ function recordHistory(kind, label) {
     if (caret) top.caret = caret;
     return false;
   }
+  History.shift = top ? WTWriting.shift(top.blocks, blocks) : 0;
   const now = Date.now();
   const typing = kind === 'type' || kind === 'delete';
   const merge = typing && History.kind === kind && now - History.at < 1200 && History.index > 0 &&
@@ -557,17 +558,28 @@ function restoreState(state) {
   History.kind = '';
   afterChange();
 }
+// Shared scripts bring their own undo, which leaves other people's work alone.
+let sharedUndo = null;
+function rebaseHistory() {
+  flushMutations();
+  const top = History.stack[History.index];
+  if (top) top.blocks = Array.from(EDITOR.children, blockHtml);
+}
 function undo() {
+  if (sharedUndo) { sharedUndo.undo(); return; }
   recordHistory('edit');
   if (History.index <= 0) { say('Nothing to undo'); return; }
   const label = History.stack[History.index].label;
+  tellWords('undo', label, WTWriting.shift(History.stack[History.index].blocks, History.stack[History.index - 1].blocks));
   History.index -= 1;
   restoreState(History.stack[History.index]);
   if (label) say('Undid ' + label);
 }
 function redo() {
+  if (sharedUndo) { sharedUndo.redo(); return; }
   if (History.index >= History.stack.length - 1) { say('Nothing to redo'); return; }
   History.index += 1;
+  tellWords('redo', History.stack[History.index].label, WTWriting.shift(History.stack[History.index - 1].blocks, History.stack[History.index].blocks));
   restoreState(History.stack[History.index]);
 }
 
@@ -603,15 +615,23 @@ function trackRevisions() {
 
 // ===== The one path every edit goes through =====
 const layoutListeners = [];
+const editListeners = [];
+// Told how many words each of your own edits added or took away.
+const wordListeners = [];
+function tellWords(kind, label, delta) { wordListeners.forEach((fn) => fn(kind, label, delta)); }
 let layout = null;
 let layoutFrame = 0;
 let saveTimer = 0;
 let revealCaret = false;
+let pasting = false;
 
 function contentChanged(kind, label) {
   flushMutations();
   trackRevisions();
-  if (recordHistory(kind || 'edit', label)) afterChange();
+  if (!recordHistory(kind || 'edit', label)) return;
+  editListeners.forEach((fn) => fn(kind || 'edit', label));
+  tellWords(kind || 'edit', label, History.shift);
+  afterChange();
 }
 function afterChange() {
   revealCaret = true;
@@ -665,7 +685,7 @@ function touchActiveDoc() {
   if (!active) return;
   active.updatedAt = Date.now();
   if (active.auto) active.name = deriveDocName() || active.name;
-  if (layout) active.pages = layout.pages.length;
+  if (layout) { active.pages = layout.pages.length; active.words = getReport().words; }
   saveDocs(docs);
   refreshDocName();
 }
@@ -1209,7 +1229,8 @@ EDITOR.addEventListener('input', (e) => {
     clearGhost(block);
     hideDropdown();
   }
-  contentChanged(typed ? 'type' : /^delete/.test(e.inputType || '') ? 'delete' : 'edit');
+  if (pasting) contentChanged('edit', 'paste');
+  else contentChanged(typed ? 'type' : /^delete/.test(e.inputType || '') ? 'delete' : 'edit');
 });
 EDITOR.addEventListener('compositionend', () => {
   const block = caretBlock();
@@ -1304,7 +1325,9 @@ EDITOR.addEventListener('paste', (e) => {
   if (single || !block) {
     let clean = text.replace(/\s*\n\s*/g, ' ').trim();
     if (block && UPPER_TYPES.includes(block.className)) clean = WTLayout.upper(clean);
+    pasting = true;
     if (clean) document.execCommand('insertText', false, clean);
+    pasting = false;
     return;
   }
   const els = WTScreenplay.parsePlainScript(text);

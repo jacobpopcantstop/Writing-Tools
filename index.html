@@ -180,11 +180,11 @@
           <a class="alone" href="Synax.html" title="Open Synax separately">Open separately</a>
         </li>
         <li>
-          <a class="tool" href="Courius.html#ideas/thisbutthat">
+          <a class="tool" href="Courius.html#ideas/twists">
             <span class="tool-icon"><img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%23fd19c8'/><text x='50' y='68' font-size='50' font-weight='bold' fill='white' text-anchor='middle'>?</text></svg>" alt=""></span>
-            <span><strong>Twists</strong> <span class="tool-name">This But That</span><small>Bend a trending topic into a premise.</small></span>
+            <span><strong>Twists</strong> <span class="tool-name">in Synax</span><small>Bend a trending topic into a premise.</small></span>
           </a>
-          <a class="alone" href="ThisButThat.html" title="Open This But That separately">Open separately</a>
+          <a class="alone" href="Synax.html#twists" title="Open Twists separately">Open separately</a>
         </li>
         <li>
           <a class="tool" href="Courius.html#ideas/beathive">
@@ -260,6 +260,8 @@
   <script src="shared-theme.js"></script>
   <script src="shared-toast.js"></script>
   <script src="shared-pwa.js"></script>
+  <script src="vendor/lz-string/lz-string.min.js"></script>
+  <script src="shared-pack.js"></script>
   <script src="shared-tool-manifest.js"></script>
   <script src="shared-recent-sessions.js"></script>
   <script src="shared-commands.js"></script>
@@ -357,7 +359,7 @@
         }))
       : [
           { tool: 'Synax', key: 'writingtools_synax_snapshots_v1', path: 'Synax.html' },
-          { tool: 'ThisButThat', key: 'writingtools_thisbutthat_snapshots_v1', path: 'ThisButThat.html' },
+          { tool: 'Twists', key: 'writingtools_thisbutthat_snapshots_v1', path: 'Synax.html#twists' },
           { tool: 'Joterie', key: 'writingtools_joterie_snapshots_v1', path: 'Joterie.html' },
           { tool: 'Courius', key: 'writingtools_courius_snapshots_v1', path: 'Courius.html' },
           { tool: 'BeatHive', key: 'writingtools_beathive_snapshots_v1', path: 'BeatHive.html' }
@@ -374,6 +376,7 @@
 
     // The other tools open inside Courius, at its matching tab.
     function insideCourius(path) {
+      if (/#twists$/i.test(path)) return 'Courius.html#ideas/twists';
       const file = String(path || '').split(/[?#]/)[0];
       return /^Courius\.html$/i.test(file) ? file : 'Courius.html#ideas/' + file.replace(/\.html$/i, '').toLowerCase();
     }
@@ -608,25 +611,9 @@
     }
 
     function collectSuiteStorage() {
-      const data = {};
-      let bytes = 0;
-      try {
-        for (let i = 0; i < localStorage.length; i += 1) {
-          const key = localStorage.key(i);
-          if (!key) continue;
-          if (
-            key.startsWith('writingtools_') ||
-            key.startsWith('thisButThat') ||
-            key === 'courius_theme_v2'
-          ) {
-            const val = localStorage.getItem(key);
-            if (val != null) {
-              data[key] = val;
-              bytes += key.length + val.length;
-            }
-          }
-        }
-      } catch (_) {}
+      let data = {};
+      try { data = WTPack.collect(localStorage); } catch (_) {}
+      const bytes = Object.entries(data).reduce((n, [key, val]) => n + key.length + val.length, 0);
       return { data, count: Object.keys(data).length, bytes };
     }
 
@@ -704,14 +691,9 @@
           const parsed = JSON.parse(await file.text());
           const entries = parsed && typeof parsed.data === 'object' && parsed.data ? parsed.data : null;
           if (!entries) throw new Error('Invalid backup structure');
-          const keys = Object.keys(entries).filter((k) =>
-            k.startsWith('writingtools_') || k.startsWith('thisButThat') || k === 'courius_theme_v2'
-          );
-          if (!keys.length) throw new Error('No Writing Tools keys found in backup');
-          if (!confirm('Restore this backup? It replaces the scripts and notes now in this browser.')) return;
-          keys.forEach((k) => {
-            if (typeof entries[k] === 'string') localStorage.setItem(k, entries[k]);
-          });
+          if (!Object.keys(entries).some(WTPack.ours)) throw new Error('No Writing Tools work found in that file');
+          if (!confirm('Restore this backup? Its scripts and notes replace the copies in this browser. Scripts that are only in this browser stay.')) return;
+          if (!WTPack.restore(localStorage, entries)) throw new Error('That backup does not fit in this browser’s storage. Nothing was changed.');
           if (Array.isArray(parsed.drafts) && parsed.drafts.length) {
             try { await Drafts.putAll(parsed.drafts); }
             catch (_) { notify('Scripts restored, but this browser could not store the saved drafts', 'error'); }

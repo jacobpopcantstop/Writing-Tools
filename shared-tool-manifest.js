@@ -12,9 +12,9 @@
       snapshotKey: 'writingtools_synax_snapshots_v1'
     },
     {
-      id: 'ThisButThat',
-      label: 'ThisButThat',
-      path: 'ThisButThat.html',
+      id: 'Twists',
+      label: 'Twists',
+      path: 'Synax.html#twists',
       category: 'Ideation',
       commandDesc: 'Twist trending or custom topics: this, but that',
       commandKeys: 'twist premise thisbutthat wikipedia',

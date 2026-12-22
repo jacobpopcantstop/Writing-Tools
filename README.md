@@ -22,7 +22,16 @@ Courius, a screenplay editor that runs in the browser, with a set of idea tools 
 
 **Files on disk.** In Chrome and Edge, **Export > Save to a file as you write** keeps an `.fdx` or `.fountain` file up to date, in a synced folder if you like. If something else changes that file, Courius stops writing to it and asks. Safari and Firefox do not let a page do this, so there Courius reminds you to download a copy when a script has gone days without one. Installed as an app from Chrome or Edge, Courius also opens these files from the desktop.
 
-**Working with someone else.** Send them an export. When their version comes back, open it and Courius offers to review it: each difference is shown with who made it, and you keep yours or take theirs. The merge is one step to undo. It works from the copy saved when you exported, so it can tell your changes from theirs. This is not live co-writing: two people cannot type in the same script at once.
+**Writing together.** The people button in the top bar shares a script live, for free, without an account or a server of ours. There are two ways, and a script can use both:
+
+- **Live link.** Send the invite link. The browsers connect to each other directly and everyone sees each line, caret and scene move as it happens. Public relays make the introduction and carry only scrambled connection details, never the script. Both writers need Courius open at the same time. Some office and phone networks block direct connections; the panel says so when that happens.
+- **Shared folder** (Chrome and Edge on a computer). Pick a folder that Google Drive, Dropbox, iCloud Drive or OneDrive already keeps in sync and that you share with your co-writer. Each writer's changes travel as a file there, so you can write at different times, and changes arrive as fast as the drive syncs.
+
+Edits merge letter by letter, also after working offline, and undo only takes back your own. A line somebody is writing in stays when someone else deletes it at that moment. If two people split the same line at the same instant, its second half shows up twice; delete one. A shared script is written in one tab at a time: a second tab follows along, and **Write here** moves the pen to it. Anyone with the invite link can edit, so send it only to people you write with. **Stop sharing** makes the link useless for you, and everyone keeps their copy.
+
+**Reviewing a version.** You can also just send an export. When their version comes back, open it and Courius offers to review it: each difference is shown with who made it, and you keep yours or take theirs. The merge is one step to undo. It works from the copy saved when you exported, so it can tell your changes from theirs.
+
+**Your writing.** Words and time by day, week or month, days in a row and a daily goal, for all scripts or one, with CSV export. It counts what you type: pasted and imported text and a co-writer's lines are left out.
 
 It opens PDF scripts, Final Draft (`.fdx`) and Fountain, saves the last two, formats plain script text you paste in, writes RTF for Word, and makes its own PDF with the font embedded, including watermarks, highlighted parts and sides for one character.
 
@@ -32,13 +41,12 @@ It opens PDF scripts, Final Draft (`.fdx`) and Fountain, saves the last two, for
 | --- | --- | --- |
 | `BeatHive.html` | Beats | A premise inbox and beat ladders that become a script |
 | `Joterie.html` | Brainstorm | Timed jotting, then keep or toss |
-| `Synax.html` | Words | Word, character and situation sparks |
-| `ThisButThat.html` | Twists | Trending topics bent into premises |
+| `Synax.html` | Words and twists | Word, character and situation sparks, and trending topics bent into premises |
 | `FeedbackForm.html` | Feedback | A sketch rubric to fill in and send |
 
-Each file also still opens on its own. `index.html` lists your scripts and recent work, and makes backups.
+Each file also still opens on its own. `ThisButThat.html` is now the Twists mode in Synax; the old address leads there and keeps everything saved in it. `index.html` lists your scripts and recent work, and makes backups.
 
-Links into the app: `Courius.html#new`, `#new/sketch` (or `half`, `hour`, `feature`, `example`), `#simple`, `#pro`, `#board`, `#reports`, `#ideas/synax`.
+Links into the app: `Courius.html#new`, `#new/sketch` (or `half`, `hour`, `feature`, `example`), `#simple`, `#pro`, `#board`, `#reports`, `#ideas/synax`, `#ideas/twists`.
 
 ## Accessibility
 
@@ -65,7 +73,9 @@ http://127.0.0.1:8017/index.html
 
 ## Backups
 
-Work lives in the browser that made it, so clearing site data erases it. Use **Download backup** on the home page. The file holds every script, saved draft, ladder, jot and note, and **Restore** puts it back on any computer.
+Work lives in the browser that made it, so clearing site data erases it. Use **Download backup** on the home page. The file holds every script, saved draft, ladder, jot and note, and **Restore** puts it back on any computer. Scripts that are only in the browser you restore into stay there.
+
+A browser gives the suite about five million characters, half that in Safari. When that gets short, Courius compresses the scripts you are not writing in, so about five times as many fit.
 
 ## Tests
 
@@ -73,7 +83,7 @@ Work lives in the browser that made it, so clearing site data erases it. Use **D
 node --test tests/*.test.js
 ```
 
-covers page layout, file formats, merging, and writing and reading PDFs. The browser pass is:
+covers page layout, file formats, merging, live co-writing, the writing log, compressed storage and backups, and writing and reading PDFs. The browser pass is:
 
 ```bash
 ./scripts/smoke-suite.sh
@@ -99,16 +109,23 @@ The script starts its own local static server and exits non-zero on failure.
 - `courius-pdf-import.js`: works out line types from a PDF's margins, using `vendor/pdfjs` (PDF.js 4.10.38, Apache 2.0, loaded only for this)
 - `courius-merge.js`: works out who changed what between two versions
 - `courius-review.js`: the screen for choosing between them
+- `courius-sync.js`: the shared script behind live co-writing, on `vendor/yjs` (Yjs, MIT). Runs without a browser
+- `courius-transport.js`: the two ways it travels: browser to browser with `vendor/trystero` (Trystero, MIT), or as files in a synced folder
+- `courius-live.js`: sharing, joining, other people's carets, and saving shared scripts
+- `courius-writing.js`: the log of words and time, and its panel
 - `courius-files.js`: saving to a file on disk, outside changes, and the reminder to keep a copy
 - `courius-store.js`, `courius-drafts.js`: scripts in localStorage, drafts in IndexedDB
 - `courius-editor.js`: typing, line types, suggestions, undo, find, notes
 - `courius-app.js`: modes, workspaces, menus, import and export, the tool frames
 - `courius-pro.js`: board, revisions, drafts, reports, table read
 - `courius.css`: the whole look, in dark, light, sepia and high contrast
+- `synax-twists.js`: the Twists mode in Synax
+- `shared-pack.js`: compresses parked scripts when space is short (`vendor/lz-string`, MIT), and makes and restores backups. Read parked scripts with `getDocContent()` or `WTPack.unpack()`, never straight from localStorage
 - `shared-embed.js`: how a tool behaves inside Courius (loaded by every tool)
 - `shared-courius.js`, `beathive-core.js`: handing work from one tool to another
 - `shared-fonts.css`, `shared-icons.js`, `fonts/`: bundled fonts and icons
-- `joterie.css`, `thisbutthat.css`: compiled Tailwind. After changing classes in those two pages, run `./scripts/build-css.sh`
+- `joterie.css`: compiled Tailwind. After changing classes in that page, run `./scripts/build-css.sh`
+- `scripts/build-vendor.sh`: rebuilds the bundled co-writing and compression libraries at fixed versions
 - `courius.webmanifest`, `manifest.webmanifest`: installing Courius, or the whole suite, as an app
 - `sw.js`: offline support. Add new files to its list and bump the cache name
 

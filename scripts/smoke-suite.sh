@@ -247,53 +247,45 @@ run_eval_check wt-index "Index recent-session hub escapes malformed local metada
 JS
 )"
 
-run_eval_check wt-thisbutthat "ThisButThat Gmail export opens a compose target" "$(cat <<'JS'
-(() => {
+run_eval_check wt-thisbutthat "ThisButThat leads to Twists and exports everything saved there" "$(cat <<'JS'
+(async () => {
+  for (let i = 0; i < 50 && !window.synaxTwists; i += 1) await new Promise((done) => setTimeout(done, 100));
+  if (!/Synax\.html$/.test(location.pathname) || document.getElementById('twists').hidden) throw new Error('Old address did not lead to Twists');
+  localStorage.setItem('thisButThatHistory', JSON.stringify([
+    { id: 1, date: '2026-02-27', prompt: { text: 'Smoke Topic' }, twists: ['one', 'two'], medal: null }
+  ]));
+  localStorage.setItem('thisButThat_cachedTwists_v2', JSON.stringify([
+    { id: 2, topic: { text: 'Cached Topic' }, twists: ['three'], signature: 'x' }
+  ]));
+  window.dispatchEvent(new StorageEvent('storage', { key: 'writingtools_thisbutthat_revision_v1', newValue: '1' }));
+  const text = synaxTwists.text();
+  ['Smoke Topic, but one', 'Smoke Topic, but two', 'Cached Topic, but three'].forEach((line) => {
+    if (!text.includes(line)) throw new Error('Export is missing: ' + line);
+  });
   const opened = [];
   const originalOpen = window.open;
-  window.open = (url) => {
-    opened.push(String(url || ''));
-    return { closed: false };
-  };
-  try {
-    localStorage.setItem('thisButThatHistory', JSON.stringify([
-      { id: 1, date: '2026-02-27', prompt: { text: 'Smoke Topic' }, twists: ['one'], medal: 'bronze' }
-    ]));
-    if (typeof loadHistory === 'function') loadHistory();
-    if (typeof exportEmail !== 'function') throw new Error('exportEmail not available');
-    exportEmail();
-  } finally {
-    window.open = originalOpen;
-  }
-  if (!opened.some((url) => url.includes('mail.google.com') || url.startsWith('mailto:'))) {
-    throw new Error('No Gmail/mailto URL was attempted');
-  }
+  window.open = (url) => { opened.push(String(url || '')); return { closed: false }; };
+  try { synaxTwists.email(); } finally { window.open = originalOpen; }
+  if (opened.length !== 1 || !/mail\.google\.com|^mailto:/.test(opened[0])) throw new Error('Email did not open one compose window');
   return true;
 })()
 JS
 )"
 
-run_eval_check wt-thisbutthat "ThisButThat snapshot restore applies persisted state" "$(cat <<'JS'
+run_eval_check wt-thisbutthat "Twists recovery copy restores saved work" "$(cat <<'JS'
 (() => {
-  if (typeof restoreSnapshot !== 'function' || typeof saveSnapshot !== 'function') {
-    throw new Error('ThisButThat snapshot controls unavailable');
-  }
   const originalConfirm = window.confirm;
   window.confirm = () => true;
   try {
-    saveSnapshot({
-      history: [{ id: 99, date: '2026-02-27', prompt: { text: 'Snapshot Topic' }, twists: ['alpha'], medal: 'bronze' }],
-      cache: []
-    }, 'smoke-test', {});
+    synaxTwists.snapshot({ history: [{ id: 99, date: '2026-02-27', prompt: { text: 'Snapshot Topic' }, twists: ['alpha'] }], cache: [] }, 'smoke-test');
     const snaps = JSON.parse(localStorage.getItem('writingtools_thisbutthat_snapshots_v1') || '[]');
-    if (!Array.isArray(snaps) || snaps.length === 0) throw new Error('No ThisButThat snapshot found');
-    restoreSnapshot(snaps[0].id);
+    if (!snaps.length) throw new Error('No recovery copy found');
+    synaxTwists.restore(snaps[0].id);
   } finally {
     window.confirm = originalConfirm;
   }
   const history = JSON.parse(localStorage.getItem('thisButThatHistory') || '[]');
-  if (!Array.isArray(history) || history.length < 1) throw new Error('ThisButThat history not restored');
-  if (!String(history[0]?.prompt?.text || '').includes('Snapshot Topic')) throw new Error('ThisButThat restored payload mismatch');
+  if (!history.length || history[0].prompt.text !== 'Snapshot Topic') throw new Error('Recovery copy was not restored');
   return true;
 })()
 JS
@@ -499,6 +491,33 @@ run_eval_check wt-courius "Courius parenthetical wrappers do not carry across ty
     throw new Error('Parenthetical wrapper leaked to non-parenthetical type');
   }
   if (block.className !== 'dialogue') throw new Error('Block type change failed');
+  return true;
+})()
+JS
+)"
+
+run_eval_check wt-courius "Courius merges a co-writer's edits and reads compressed scripts" "$(cat <<'JS'
+(async () => {
+  const lib = await loadScript('vendor/yjs/yjs.min.js').then(() => window.WTYjs);
+  const open = () => WTSync.open(lib, { types: ELEMENT_TYPES, attrs: BLOCK_ATTRS, title: [], settings: [] });
+  const a = open();
+  const b = open();
+  const line = (text) => ({ type: 'action', runs: [{ text }], attrs: {} });
+  a.push({ lines: [line('The door opens.')], title: {} }, { seed: true });
+  b.apply(a.state(), 'smoke');
+  a.push({ lines: [line('The red door opens.')], title: {} });
+  b.push({ lines: [line('The door opens slowly.')], title: {} });
+  const fromA = a.state();
+  a.apply(b.state(), 'smoke');
+  b.apply(fromA, 'smoke');
+  const read = (s) => s.list().map((id) => s.read(id).runs.map((r) => r.text).join('')).join('|');
+  if (read(a) !== 'The red door opens slowly.' || read(b) !== read(a)) throw new Error('Edits did not merge: ' + read(a) + ' / ' + read(b));
+  const html = '<div class="action">Packed away.</div>'.repeat(400);
+  const packed = WTPack.pack(html);
+  localStorage.setItem(DOC_CONTENT_PREFIX + 'smoke', packed);
+  const same = packed.length < html.length && getDocContent('smoke') === html;
+  removeDocContent('smoke');
+  if (!same) throw new Error('A compressed script did not come back whole');
   return true;
 })()
 JS

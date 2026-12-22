@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="courius.css">
   <script src="shared-theme.js"></script>
   <script src="shared-toast.js"></script>
+  <script src="vendor/lz-string/lz-string.min.js"></script>
+  <script src="shared-pack.js"></script>
   <script src="shared-courius.js"></script>
   <script src="shared-pwa.js"></script>
   <script src="shared-tool-manifest.js"></script>
@@ -77,6 +79,8 @@
 <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
 <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
 <symbol id="i-beside" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><line x1="15" x2="15" y1="3" y2="21"/><path d="m10 15-3-3 3-3"/></symbol>
 </svg>
 
@@ -95,6 +99,7 @@
     </nav>
     <span id="save-status">Ready</span>
     <button type="button" id="file-chip" hidden></button>
+    <button type="button" id="live-btn" aria-haspopup="dialog" title="Write together"></button>
     <div class="seg" id="mode-switch" role="group" aria-label="Mode">
       <button type="button" data-mode-set="simple" title="Just the page and the essentials">Simple</button>
       <button type="button" data-mode-set="pro" title="Board, reports, revisions, breakdown and more">Pro</button>
@@ -116,6 +121,13 @@
     <span></span>
     <button type="button" class="btn" data-act="keep-copy">Download a copy</button>
     <button type="button" class="btn" data-act="copy-later">Later</button>
+  </div>
+
+  <div id="live-wait" class="alert calm" role="status" hidden>
+    <span></span>
+    <button type="button" class="btn" data-act="live">Details</button>
+    <button type="button" class="btn" data-act="live-cancel">Cancel</button>
+    <button type="button" class="btn" data-act="live-here" hidden>Write here</button>
   </div>
 
   <div id="toolbar" role="toolbar" aria-label="Script">
@@ -199,6 +211,7 @@
           </div>
         </div>
         <div id="notes-layer" role="group" aria-label="Sticky notes"></div>
+        <div id="live-layer" aria-hidden="true"></div>
       </div>
       <div id="read-bar" hidden></div>
     </section>
@@ -250,10 +263,14 @@
 <script src="courius-drafts.js"></script>
 <script src="courius-store.js"></script>
 <script src="courius-editor.js"></script>
+<script src="courius-writing.js"></script>
 <script src="courius-app.js"></script>
 <script src="courius-pro.js"></script>
 <script src="courius-review.js"></script>
 <script src="courius-files.js"></script>
+<script src="courius-sync.js"></script>
+<script src="courius-transport.js"></script>
+<script src="courius-live.js"></script>
 <script src="shared-command-palette.js"></script>
 <script>boot();</script>
 </body>
