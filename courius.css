@@ -239,6 +239,7 @@ body[data-view="flow"] #page > .parenthetical[data-pb]::before { left: -144px; r
 body[data-live] #editor-container { overflow-anchor: none; }
 body[data-live-wait] #welcome { display: none !important; }
 body[data-live-wait] #page { opacity: .45; }
+:is(#toolbar > *, #board, #inspector)[inert] { opacity: .5; }
 #live-layer { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
 #live-layer b { position: absolute; top: 0; left: 0; width: 2px; height: var(--h, 16px); background: var(--who); transition: transform .12s ease-out; }
 #live-layer b::before { content: ""; position: absolute; left: -2px; top: -4px; width: 6px; height: 6px; border-radius: 50%; background: var(--who); }

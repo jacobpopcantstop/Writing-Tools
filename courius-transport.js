@@ -11,8 +11,9 @@
  *                  the same time.
  *
  * Both take a hub: { vector(), diff(v), state(), about(), card(),
- * receive(update, transport), changed() } and offer start, stop, send(update),
- * wave() (tell others where I am), state and people.
+ * receive(update, transport), changed(), clash() } and offer start, stop,
+ * send(update), wave() (tell others where I am), state and people.
+ * clash() is called when another computer turns out to use this writer's id.
  */
 'use strict';
 
@@ -36,6 +37,9 @@ function cleanCard(card) {
   return { id: String(c.id || '').slice(0, 24), name: String(c.name || 'Someone').slice(0, 40), caret: c.caret || null, other: c.other || null };
 }
 
+// Rooms being left. Joining one again has to wait until that is done.
+const leavingRooms = new Map();
+
 // state: connecting | unreached | alone | together | blocked | offline
 function linkTransport(hub, room, key, relays) {
   const t = { kind: 'link', state: 'connecting', people: new Map(), trouble: '' };
@@ -46,11 +50,14 @@ function linkTransport(hub, room, key, relays) {
   let outTimer = 0;
   let waveTimer = 0;
   let waved = 0;
+  let troubleAt = 0;
   const born = Date.now();
   const timers = [];
   const ignore = () => {};
 
   const setState = () => {
+    // Whoever could not get through may have given up since.
+    if (t.trouble && Date.now() - troubleAt > 60000) t.trouble = '';
     const sockets = net ? Object.values(WTPeer.getRelaySockets()) : [];
     const next = t.people.size ? 'together' : !navigator.onLine ? 'offline' : t.trouble ? 'blocked' : sockets.some((s) => s && s.readyState === 1) ? 'alone' : Date.now() - born > 15000 ? 'unreached' : 'connecting';
     if (next === t.state) return;
@@ -60,6 +67,7 @@ function linkTransport(hub, room, key, relays) {
 
   t.start = async () => {
     await loadScript('vendor/trystero/trystero.min.js');
+    await leavingRooms.get(room);
     if (stopped) return;
     net = WTPeer.joinRoom({
       appId: 'writing-tools-courius-1', password: key, identity: 'none', maxReceiveBytes: 64 * 1024 * 1024,
@@ -73,6 +81,7 @@ function linkTransport(hub, room, key, relays) {
     });
     acts.up.onMessage((u) => hub.receive(asBytes(u), t));
     acts.me.onMessage((card, from) => {
+      if (cleanCard(card).id === hub.card().id) hub.clash();
       const before = t.people.get(from.peerId);
       t.people.set(from.peerId, Object.assign(cleanCard(card), { here: true, at: Date.now() }));
       setState();
@@ -91,6 +100,7 @@ function linkTransport(hub, room, key, relays) {
     net.onError((err) => {
       if (err.code !== 'peer-connect-failed' && err.code !== 'decrypt-failed') return;
       t.trouble = err.code === 'decrypt-failed' ? 'key' : 'network';
+      troubleAt = Date.now();
       setState();
     });
     timers.push(setInterval(setState, 1500));
@@ -99,20 +109,25 @@ function linkTransport(hub, room, key, relays) {
   };
   t.stop = () => {
     stopped = true;
-    flush();
+    const room0 = net;
+    const last = flush();
     timers.forEach(clearInterval);
     clearTimeout(waveTimer);
-    if (net) net.leave().catch(ignore);
     net = null;
     t.people.clear();
+    if (!room0) return;
+    // The last words typed go out before the line is cut.
+    const left = Promise.race([last, new Promise((done) => setTimeout(done, 1500))]).then(() => room0.leave()).catch(ignore);
+    leavingRooms.set(room, left);
+    left.then(() => { if (leavingRooms.get(room) === left) leavingRooms.delete(room); });
   };
   function flush() {
     clearTimeout(outTimer);
     outTimer = 0;
-    if (!out.length || !net || !t.people.size) { out = []; return; }
+    if (!out.length || !net || !t.people.size) { out = []; return Promise.resolve(); }
     const update = out.length > 1 ? WTYjs.mergeUpdates(out) : out[0];
     out = [];
-    acts.up.send(update).catch(ignore);
+    return acts.up.send(update).catch(ignore);
   }
   t.send = (update) => {
     if (!net) return;
@@ -128,12 +143,13 @@ function linkTransport(hub, room, key, relays) {
 
 // state: connecting | ok | ask (needs permission again) | missing
 function folderTransport(hub, dir, fileName) {
-  const t = { kind: 'folder', state: 'connecting', people: new Map(), name: dir.name, at: 0 };
+  const t = { kind: 'folder', state: 'connecting', people: new Map(), name: dir.name, dir: dir, at: 0 };
   const known = new Map();
   let stopped = false;
   let dirty = true;
   let changedAt = 0;
   let wroteAt = 0;
+  let writing = Promise.resolve();
   let timer = 0;
   let busy = null;
 
@@ -150,7 +166,13 @@ function folderTransport(hub, dir, fileName) {
       // Half-copied files turn up while a sync app works; look again later.
       if (!got || got.id !== hub.about().id) continue;
       known.set(name, mark);
-      if (name === fileName && wroteAt) continue;
+      if (name === fileName && wroteAt) {
+        if (got.at === wroteAt) continue;
+        // Not what was written here. Either a sync app brought back an old
+        // copy, or another computer goes by the same name and id.
+        dirty = got.at < wroteAt;
+        if (!dirty) hub.clash();
+      }
       if (got.writer.id !== hub.card().id) {
         const old = t.people.get(got.writer.id);
         t.people.set(got.writer.id, Object.assign(cleanCard(got.writer), { here: false, at: Math.min(got.at, Date.now()), caret: null }));
@@ -160,16 +182,22 @@ function folderTransport(hub, dir, fileName) {
     }
     if (news) hub.changed('people');
   }
-  async function write() {
-    dirty = false;
+  // What to write is settled at once; the writing itself waits its turn.
+  function write() {
     const about = hub.about();
-    const text = JSON.stringify({ courius: 1, id: about.id, key: about.key, name: about.name, writer: { id: hub.card().id, name: hub.card().name }, at: Date.now(), state: WTSync.toBase64(hub.state()) });
-    const handle = await dir.getFileHandle(fileName, { create: true });
-    const out = await handle.createWritable();
-    await out.write(text);
-    await out.close();
-    wroteAt = Date.now();
-    t.at = wroteAt;
+    const card = hub.card();
+    const at = Date.now();
+    const text = JSON.stringify({ courius: 1, id: about.id, key: about.key, name: about.name, writer: { id: card.id, name: card.name }, at: at, state: WTSync.toBase64(hub.state()) });
+    dirty = false;
+    writing = writing.catch(() => {}).then(async () => {
+      const handle = await dir.getFileHandle(fileName, { create: true });
+      const out = await handle.createWritable();
+      await out.write(text);
+      await out.close();
+      wroteAt = at;
+      t.at = at;
+    });
+    return writing;
   }
   function tick() {
     if (busy) return busy;

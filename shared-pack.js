@@ -58,7 +58,9 @@
 
   // ----- Backup files -----
 
-  function ours(key) { return key.indexOf('writingtools_') === 0 || key.indexOf('thisButThat') === 0 || key === 'courius_theme_v2'; }
+  // Who this browser is while writing together, and edits not yet filed, stay
+  // here: another computer restored from a backup is another writer.
+  function ours(key) { return key.indexOf('writingtools_courius_live_') !== 0 && (key.indexOf('writingtools_') === 0 || key.indexOf('thisButThat') === 0 || key === 'courius_theme_v2'); }
   function list(value) { try { var l = JSON.parse(value || '[]'); return Array.isArray(l) ? l : []; } catch (_) { return []; } }
   // Backups hold plain text, so they can be read without this suite.
   function collect(storage) {

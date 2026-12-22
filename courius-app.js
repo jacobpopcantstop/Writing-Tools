@@ -396,6 +396,7 @@ async function renameScript(id) {
   Object.assign(docs.find((d) => d.id === id), { name: String(name).slice(0, 80), auto: false });
   saveDocs(docs);
   refreshDocName();
+  if (id === getActiveDocId()) scheduleSave();
 }
 function duplicateScript(id) {
   const docs = getDocs();

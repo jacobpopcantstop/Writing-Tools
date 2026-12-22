@@ -127,3 +127,20 @@ Prompt: get the tools to top quality (priority: Courius, then BeatHive/Synax/Jot
 - **Your writing**: words, cuts, time and sessions per day and script, with goal, streak, chart, table and CSV. The old goal counter forgot words when switching scripts and counted imported text; this one does neither.
 - **Storage**: parked scripts and recovery copies are compressed when space gets short. Restoring a backup now either works completely or changes nothing, and no longer hides scripts that were made since the backup.
 - Fixed: Gmail drafts could open twice, because `window.open` with `noopener` always answers `null`, which looked like a blocked window.
+
+## Co-writing stress test (December 2026)
+
+Prompt: stress test and bug search the collaboration.
+
+Method: a ledger that follows every typed word through random edits, late and repeated deliveries and undo (`tests/courius-sync.test.js`), and up to six real browsers typing, splitting, moving, pasting, undoing and reloading at random over a local relay.
+
+- **Words could vanish.** A line deleted by one writer while another typed in it took the words along, and so did undoing a line others had written in. Deleting now marks a line with a print of its words (`g` in the line's map); if the words no longer match, the line shows again everywhere. Undo hides lines the same way. Marks older than 45 days are cleared when a script opens.
+- Crossing moves and undos could leave a line without a place; `heal()` puts it back.
+- The caret decides which of two equal letters is new, so two people typing at one spot no longer mix.
+- A second tab is read-only and can take over (`Write here`), also when the first tab closes. Before, what was typed there was overwritten.
+- A backup restored on another computer no longer brings this browser's writer id, and a copied id is noticed. Before, both computers wrote the same file in a shared folder.
+- The last words before **Stop writing together** reach the folder and the link.
+- A word being composed (phone keyboards, Japanese, accents) no longer holds back everyone else's edits.
+- Renaming a shared script renames it for everyone. Shared settings are checked before use. Reopening a script with dual dialogue writes nothing.
+
+Known limits: the second half of a line that two people split at the same instant appears twice. Not tried: public relays, two real networks, a real synced folder, real Safari and phones, Firefox.

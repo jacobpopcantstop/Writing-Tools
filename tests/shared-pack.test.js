@@ -76,3 +76,13 @@ test('a backup that cannot fit changes nothing', () => {
   assert.strictEqual(P.restore(to, { [DOCS]: '[{"id":"z"}]', [ACTIVE]: 'z', [OPEN]: script(3000, 'z') }), false);
   assert.deepStrictEqual(to.dump(), start);
 });
+
+test('who this browser is while writing together stays out of backups', () => {
+  const store = (data) => ({ get length() { return Object.keys(data).length; }, key: (i) => Object.keys(data)[i], getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); }, removeItem: (k) => { delete data[k]; } });
+  const here = { writingtools_courius_live_me_v1: 'me-one', writingtools_courius_live_tail_a: '{}', writingtools_theme: 'dark' };
+  assert.deepEqual(Object.keys(P.collect(store(here))), ['writingtools_theme']);
+  const there = { writingtools_courius_live_me_v1: 'me-two' };
+  P.restore(store(there), here);
+  assert.equal(there.writingtools_courius_live_me_v1, 'me-two');
+  assert.equal(there.writingtools_theme, 'dark');
+});

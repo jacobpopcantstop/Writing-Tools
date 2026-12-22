@@ -10,7 +10,7 @@
 
 const Live = {
   session: null, docId: '', info: null, waiting: false, links: [], status: '', release: null,
-  change: null, queue: [], drainTimer: 0, composing: false, applying: false,
+  change: null, queue: [], drainTimer: 0, composing: false, heldSince: 0, applying: false,
   unsaved: [], tail: [], commitTimer: 0, caretBefore: null, others: []
 };
 const LIVE_BTN = $('live-btn');
@@ -108,9 +108,15 @@ function pushPage(how) {
     if (!dualIds.has(node)) dualIds.set(node, WTSync.newId());
     Array.from(node.children).forEach((col, side) => Array.from(col.children).forEach((l) => take(l, dualIds.get(node) + ':' + side)));
   });
+  const at = document.activeElement === EDITOR && window.getSelection().isCollapsed ? nodes.indexOf(caretBlock()) : -1;
+  if (at >= 0) lines[at].caret = caretOffset(nodes[at]);
   const ids = Live.session.push({ lines: lines, title: readTitleShare() }, how);
   lineNodes = new Map();
-  nodes.forEach((node, i) => { lineIds.set(node, ids[i]); lineNodes.set(ids[i], node); });
+  nodes.forEach((node, i) => {
+    lineIds.set(node, ids[i]);
+    lineNodes.set(ids[i], node);
+    if (isDualBlock(node)) dualIds.set(node.parentElement.parentElement, Live.session.read(ids[i]).dual.split(':')[0]);
+  });
 }
 
 function drawLine(node, l) {
@@ -248,6 +254,7 @@ function holdScroll() {
 function drawChange(change) {
   if (!change) return;
   flushMutations();
+  const own = Array.from(dirtyLines);
   const shown = Live.session.list();
   const has = new Set(shown);
   const drawn = [];
@@ -267,18 +274,25 @@ function drawChange(change) {
   flushMutations();
   dirtyLines.forEach((node) => lastText.set(node, getPureText(node)));
   dirtyLines.clear();
+  own.forEach((node) => { if (!drawn.includes(node)) dirtyLines.add(node); });
   drawn.forEach((node) => { if (node === caretBlock()) hideDropdown(); });
   if (change.settings || change.beats) takeSettings();
 }
+// A shared setting is taken only if this page could have set it itself.
+const okSetting = {
+  paper: (v) => Object.prototype.hasOwnProperty.call(WTLayout.PAPER, v), template: (v) => /^[\w -]{0,40}$/.test(v),
+  header: (v) => v.length < 300, watermark: (v) => v.length < 300, target: (v) => v >= 0 && v <= 5000,
+  revision: (v) => Number.isInteger(v) && v >= 0 && v <= 40, topRevision: (v) => Number.isInteger(v) && v >= 0 && v <= 40
+};
 function takeSettings() {
   const theirs = Live.session.settings();
   const now = docSettings();
   const patch = {};
   SHARED_SETTINGS.forEach((k) => {
     const v = theirs[k] == null ? DEFAULT_DOC_SETTINGS[k] : theirs[k];
-    if (typeof v === typeof DEFAULT_DOC_SETTINGS[k] && v !== now[k]) patch[k] = v;
+    if (typeof v === typeof DEFAULT_DOC_SETTINGS[k] && v !== now[k] && (!okSetting[k] || okSetting[k](v))) patch[k] = v;
   });
-  const beats = Live.session.beats();
+  const beats = Live.session.beats().filter((b) => b.length < 5000).slice(0, 2000);
   if (JSON.stringify(beats) !== JSON.stringify(now.beats || [])) patch.beats = beats;
   if (!Object.keys(patch).length) return;
   Live.applying = true;
@@ -304,15 +318,23 @@ function noteChange(c) {
 }
 function receiveLive(update, from) {
   if (!Live.session) return;
+  if (!Live.queue.length) Live.heldSince = Date.now();
   Live.queue.push([update, from]);
   if (!Live.drainTimer) Live.drainTimer = setTimeout(drainLive, 60);
+}
+function sharingLine() {
+  const block = caretBlock();
+  const id = block && lineIds.get(block);
+  return !!id && writers().some((p) => p.here && p.caret && p.caret.l === id);
 }
 function drainLive() {
   clearTimeout(Live.drainTimer);
   Live.drainTimer = 0;
   if (!Live.session || !Live.queue.length) return;
-  // Redrawing would break off a character being composed (Japanese, accents).
-  if (Live.composing) return;
+  // Redrawing a line would break off a word being composed in it (Japanese,
+  // accents, most phone keyboards), so wait a moment for it to be finished.
+  // Other lines can be drawn meanwhile.
+  if (Live.composing && Date.now() - Live.heldSince < (sharingLine() ? 8000 : 1200)) { Live.drainTimer = setTimeout(drainLive, 250); return; }
   pushPage();
   const held = Live.waiting ? null : holdCaret();
   const scroll = Live.waiting ? null : holdScroll();
@@ -320,6 +342,7 @@ function drainLive() {
   Live.queue = [];
   queue.forEach(([update, from]) => { try { Live.session.apply(update, from); } catch (_) {} });
   if (Live.waiting) { if (!Live.session.empty()) welcomeIn(); return; }
+  syncName();
   if (!Live.change) return;
   const change = Live.change;
   Live.change = null;
@@ -339,6 +362,7 @@ function settle(scroll) {
 }
 EDITOR.addEventListener('compositionstart', () => { Live.composing = true; });
 EDITOR.addEventListener('compositionend', () => { Live.composing = false; if (Live.queue.length) setTimeout(drainLive, 0); });
+EDITOR.addEventListener('blur', () => { Live.composing = false; });
 
 // --- Undo that only takes back your own changes
 function sharedStep(which) {
@@ -368,11 +392,32 @@ function caretSpot() {
   return id ? { id: id, offset: caretOffset(block) } : null;
 }
 
+// A name given by hand is everyone's. Names Courius made up follow the first
+// scene in each copy, so there is nothing to send.
+function syncName() {
+  const doc = getActiveDoc();
+  if (!Live.session || Live.waiting || !Live.info || !doc) return;
+  const theirs = Live.session.name();
+  const had = Live.info.name || '';
+  if (doc.auto === false && doc.name !== had) {
+    if (doc.name !== theirs.name || theirs.auto) Live.session.push({ meta: { name: doc.name, auto: false } }, { seed: true });
+    setLiveInfo(Live.docId, { name: doc.name });
+  } else if (!theirs.auto && theirs.name && theirs.name !== had) {
+    const name = theirs.name.slice(0, 80);
+    const docs = getDocs();
+    Object.assign(docs.find((d) => d.id === doc.id), { name: name, auto: false });
+    saveDocs(docs);
+    setLiveInfo(Live.docId, { name: name });
+    refreshDocName();
+  }
+}
+
 // ===== Saving the shared script =====
 
 function persistLive() {
   if (!Live.session || Live.waiting || !Live.info) return;
   pushPage();
+  syncName();
   if (!Live.unsaved.length && Live.info.mark) return;
   Live.tail.push(...Live.unsaved);
   Live.unsaved = [];
@@ -425,6 +470,14 @@ const hub = {
   about: () => ({ id: Live.info.id, key: Live.info.key, name: (getActiveDoc() || {}).name || 'Shared script' }),
   card: () => Object.assign(me(), Live.session && !Live.waiting ? shareCaret() : {}),
   receive: receiveLive,
+  // Another computer has this browser's id, perhaps because the browser's data
+  // was copied. Take a new one, or each would overwrite the other's file.
+  clash: () => {
+    localStorage.removeItem(LIVE_ME);
+    const folder = transport('folder');
+    if (Live.info && Live.info.file) setLiveInfo(Live.docId, { file: folderFile() });
+    setTimeout(() => { if (folder && transport('folder') === folder) startFolder(folder.dir); Live.links.forEach((t) => t.wave()); }, 0);
+  },
   changed: (what) => { if (what === 'caret') drawCarets(); else liveChanged(what); }
 };
 function shareCaret() {
@@ -456,15 +509,34 @@ function detachLive() {
 }
 
 // Only one tab may speak for a script; two would overwrite each other's file.
-function claimScript(id) {
-  if (!navigator.locks) return Promise.resolve(true);
+// A tab that comes second says so, and takes over when the first one is done.
+function claimScript(id, onWait) {
+  if (!navigator.locks) return Promise.resolve('at once');
   return new Promise((resolve) => {
-    navigator.locks.request('courius-live-' + id, { ifAvailable: true }, (lock) => {
-      if (!lock) { resolve(false); return null; }
-      resolve(true);
-      return new Promise((done) => { Live.release = done; });
-    }).catch(() => resolve(true));
+    const quit = new AbortController();
+    let letGo = null;
+    let waited = false;
+    const slow = setTimeout(() => { waited = true; onWait(); }, 700);
+    Live.release = () => { clearTimeout(slow); quit.abort(); if (letGo) letGo(); resolve(''); };
+    navigator.locks.request('courius-live-' + id, { signal: quit.signal }, () => {
+      clearTimeout(slow);
+      resolve(waited ? 'later' : 'at once');
+      return new Promise((done) => { letGo = done; });
+    }).catch(() => { clearTimeout(slow); if (!quit.signal.aborted) resolve('at once'); });
   });
+}
+
+// The tab standing by can ask for the pen. The other one saves and lets go.
+const tabs = navigator.locks && window.BroadcastChannel ? new BroadcastChannel('courius-live') : null;
+if (tabs) {
+  tabs.onmessage = async (e) => {
+    if (!Live.session || !e.data || e.data.give !== Live.info.id) return;
+    const session = Live.session;
+    if (!Live.waiting) { saveNow('live'); await commitLive(); }
+    if (Live.session !== session) return;
+    detachLive();
+    attachLive();
+  };
 }
 
 let attachTurn = 0;
@@ -475,8 +547,10 @@ async function attachLive() {
     if (!Live.waiting) { pushPage({ fresh: true }); scheduleSave(); }
     return;
   }
+  // Already standing by for the tab that has the pen; the page just caught up.
+  if (Live.status === 'elsewhere' && Live.docId === docId && liveInfo(docId)) return;
   detachLive();
-  const info = liveInfo(docId);
+  let info = liveInfo(docId);
   if (!info) return;
   const turn = ++attachTurn;
   const stale = () => turn !== attachTurn || docId !== getActiveDocId();
@@ -487,14 +561,31 @@ async function attachLive() {
   drawLive();
   let rec = null;
   let tail = null;
-  try {
-    await loadScript('vendor/yjs/yjs.min.js');
-    rec = await LiveStore.get('state', docId).catch(() => null);
-    tail = readTail(docId);
-  } catch (_) {
+  try { await loadScript('vendor/yjs/yjs.min.js'); } catch (_) {
     if (!stale()) { Live.status = 'broken'; drawLive(); }
     return;
   }
+  if (stale()) return;
+  const claim = await claimScript(info.id, () => {
+    if (stale()) return;
+    // What is typed here would be overwritten by the other tab's next save.
+    Live.status = 'elsewhere';
+    EDITOR.contentEditable = 'false';
+    drawLive();
+  });
+  if (!claim || stale()) return;
+  if (claim === 'later') {
+    // The other tab has just saved and gone. Let its last save arrive here.
+    await new Promise((done) => setTimeout(done, 250));
+    if (stale()) return;
+  }
+  info = liveInfo(docId);
+  if (!info) { detachLive(); return; }
+  Live.info = info;
+  Live.waiting = !!info.waiting;
+  EDITOR.contentEditable = 'true';
+  rec = await LiveStore.get('state', docId).catch(() => null);
+  tail = readTail(docId);
   if (stale()) return;
   if (!rec && !tail && !info.waiting && !info.seed) {
     // Restored from a backup, or the browser threw the shared copy away.
@@ -503,8 +594,6 @@ async function attachLive() {
     say('This copy is no longer connected to your co-writers. Join again from their invite to reconnect.');
     return;
   }
-  if (!(await claimScript(info.id))) { if (!stale()) { Live.status = 'elsewhere'; drawLive(); } return; }
-  if (stale()) { if (Live.release) { Live.release(); Live.release = null; } return; }
   Live.session = makeSession();
   if (rec) Live.session.apply(rec.state, 'saved');
   if (tail) Live.session.apply(tail.update, 'saved');
@@ -518,13 +607,14 @@ async function attachLive() {
     shareSettings(docSettings(), { seed: true });
     const doc = getActiveDoc();
     Live.session.push({ meta: { name: doc.name, auto: doc.auto !== false } }, { seed: true });
-    setLiveInfo(docId, { seed: undefined });
+    setLiveInfo(docId, { seed: undefined, name: doc.name });
     begin();
     saveNow('live');
   } else {
     const latest = tail ? tail.mark : rec.mark;
     Live.mark = latest;
-    if (info.mark && info.mark !== latest) {
+    Live.session.forget();
+    if (info.mark && info.mark !== latest && !(rec && info.mark === rec.mark)) {
       // The page came from somewhere else, such as an old backup. The shared
       // script wins, and the page is kept as a draft.
       await Drafts.save({ docId: docId, name: 'Before reconnecting', auto: false, html: getEditorHtmlForStorage(), pages: layout ? layout.pages.length : 0, words: 0 }).catch(() => {});
@@ -537,6 +627,11 @@ async function attachLive() {
   openLinks(turn);
 }
 docListeners.push(attachLive);
+// Sharing began in another tab: stand by to take over from it.
+window.addEventListener('storage', (e) => {
+  if (e.key !== DOCS_INDEX_KEY || Live.docId || !liveInfo(getActiveDocId())) return;
+  setTimeout(() => { if (!Live.docId && liveInfo(getActiveDocId())) attachLive(); }, 3000);
+});
 
 function begin() {
   sharedUndo = { undo: () => sharedStep('undo'), redo: () => sharedStep('redo') };
@@ -565,7 +660,7 @@ function welcomeIn() {
   const named = Live.session.name();
   const docs = getDocs();
   const doc = docs.find((d) => d.id === docId);
-  if (doc && named.name) { doc.name = named.name; doc.auto = named.auto; saveDocs(docs); refreshDocName(); }
+  if (doc && named.name) { doc.name = named.name.slice(0, 80); doc.auto = named.auto; saveDocs(docs); setLiveInfo(docId, { name: doc.name }); refreshDocName(); }
   drawAll();
   begin();
   saveNow('live');
@@ -704,6 +799,8 @@ async function stopLive() {
   if (!waiting && !(await ask({ title: 'Stop writing together?', text: 'You keep the script as it is now, and so does everyone else. Changes stop going back and forth. You can review each other’s versions later.', ok: 'Stop' }))) return;
   const docId = Live.docId || getActiveDocId();
   if (!waiting) saveNow('live');
+  Live.links.forEach((t) => t.stop());
+  Live.links = [];
   setLiveInfo(docId, null);
   detachLive();
   clearTimeout(Live.commitTimer);
@@ -738,16 +835,16 @@ function writers() {
 }
 function liveStatus() {
   if (Live.status === 'loading') return 'Opening the shared script…';
-  if (Live.status === 'elsewhere') return 'Open in another tab. Changes are shared from there.';
+  if (Live.status === 'elsewhere') return 'Open in another tab. You can write in one tab at a time.';
   if (Live.status === 'broken') return 'The co-writing code did not load. Check your connection and reload.';
   const link = transport('link');
   const folder = transport('folder');
   const out = [];
   if (link) {
     out.push({
-      connecting: 'Connecting…', alone: Live.waiting ? 'Connected. Waiting for someone who has the script to open it.' : 'Connected. Nobody else is here right now; changes are kept and sent when they are.',
-      together: 'Live. Changes arrive as they are typed.', unreached: 'Cannot reach any of the servers that introduce your browsers. Your network may block them. Still trying.', offline: 'You are offline. Keep writing; changes are sent when you are back.',
-      blocked: link.trouble === 'key' ? 'Someone tried to join with a link that does not match. Send the invite again.' : 'Found someone, but the two networks will not connect directly. Try another network or a phone hotspot, or use a shared folder.'
+      connecting: 'Connecting…', alone: Live.waiting ? 'It arrives when someone who has it opens it. If they have it open now, check that you have the whole invite link.' : 'Connected. Nobody else is here right now; changes are kept and sent when they are.',
+      together: Live.waiting ? 'Others are here, but nobody has the script open yet.' : 'Live. Changes arrive as they are typed.', unreached: 'Cannot reach any of the servers that introduce your browsers. Your network may block them. Still trying.', offline: 'You are offline. Keep writing; changes are sent when you are back.',
+      blocked: link.trouble === 'key' ? Live.waiting ? 'This invite link does not fit the script. Part of it may be missing. Ask for the link again.' : 'Someone tried to join with a link that does not match. Send the invite again.' : 'Found someone, but the two networks will not connect directly. Try another network or a phone hotspot, or use a shared folder.'
     }[link.state]);
   }
   if (folder) {
@@ -768,6 +865,8 @@ function drawLive() {
   const here = people.filter((p) => p.here);
   document.body.toggleAttribute('data-live', on);
   document.body.toggleAttribute('data-live-wait', Live.waiting);
+  const closed = Live.waiting || Live.status === 'elsewhere';
+  document.querySelectorAll('#toolbar > *, #board, #inspector').forEach((n) => { if (n.id !== 'nav-toggle') n.inert = closed; });
   LIVE_BTN.dataset.state = !on ? 'off' : bad ? 'trouble' : here.length ? 'together' : 'alone';
   const label = !on ? 'Write together' : bad ? 'Writing together: needs attention' : here.length ? 'Writing together with ' + here.map((p) => p.name).join(', ') : 'Writing together, nobody else is here';
   LIVE_BTN.innerHTML = icon('users') + here.slice(0, 3).map((p) => '<span class="face" style="background:' + p.color + '">' + escapeHtml(initial(p.name)) + '</span>').join('') + (here.length > 3 ? '<span class="more">+' + (here.length - 3) + '</span>' : '') + (on && !here.length ? '<i class="light"></i>' : '');
@@ -776,9 +875,11 @@ function drawLive() {
   const wait = $('live-wait');
   wait.hidden = !Live.waiting && Live.status !== 'elsewhere' && !(folder && folder.state === 'ask');
   if (!wait.hidden) {
-    const text = Live.waiting ? 'Waiting for the script. ' + liveStatus() : Live.status === 'elsewhere' ? 'This shared script is open in another tab. Write there so changes are shared.' : 'Reconnect ' + folder.name + ' to keep sharing changes with your co-writers.';
+    const text = Live.waiting && Live.status !== 'elsewhere' ? 'Waiting for the script. ' + liveStatus() : Live.status === 'elsewhere' ? 'You are writing this shared script in another tab. This one follows along.' : 'Reconnect ' + folder.name + ' to keep sharing changes with your co-writers.';
     if (wait.firstElementChild.textContent !== text) wait.firstElementChild.textContent = text;
-    wait.querySelector('[data-act="live-cancel"]').hidden = !Live.waiting;
+    wait.querySelector('[data-act="live-cancel"]').hidden = !Live.waiting || Live.status === 'elsewhere';
+    wait.querySelector('[data-act="live-here"]').hidden = Live.status !== 'elsewhere' || !tabs;
+    wait.querySelector('[data-act="live"]').hidden = Live.status === 'elsewhere' && !!tabs;
     wait.querySelector('[data-act="live"]').textContent = folder && folder.state === 'ask' ? 'Reconnect' : 'Details';
   }
   if (SHEET.open && SHEET.querySelector('#live-panel')) fillLive();
@@ -887,7 +988,7 @@ function copyInvite() {
   });
 }
 const LIVE_FACTS = '<details class="facts"><summary>How it works, and who can see what</summary>' +
-  '<p>Everyone has the whole script in their own browser. Changes merge word by word, so two people can work on the same line, and nothing is lost if one of you was offline.</p>' +
+  '<p>Everyone has the whole script in their own browser. Changes merge word by word, so two people can work on the same line, and nothing is lost if one of you was offline. If someone deletes a line you are writing in, the line stays.</p>' +
   '<p><strong>Invite link:</strong> the script goes straight from browser to browser, encrypted. Public relay servers only introduce the browsers, and your co-writers’ computers can see your IP address, as with a video call. Some office and school networks block direct connections. Anyone with the link can read and change the script, so send it privately.</p>' +
   '<p><strong>Shared folder:</strong> each writer saves one small file there. Whoever can open the folder can read the script. Courius never signs in to your Google Drive or Dropbox; it only uses the folder on this computer.</p></details>';
 
@@ -958,5 +1059,6 @@ ACTIONS.live = async () => {
   openLive();
 };
 ACTIONS['live-cancel'] = stopLive;
+ACTIONS['live-here'] = () => { if (tabs && Live.info) tabs.postMessage({ give: Live.info.id }); };
 window.addEventListener('pagehide', () => { if (Live.session && !Live.waiting) Live.links.forEach((t) => { if (t.kind === 'folder' && t.now) t.now(); }); });
 drawLive();
