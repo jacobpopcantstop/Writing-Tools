@@ -29,8 +29,11 @@
     } catch (_) { return []; }
   }
 
+  // Kept in case an import has to be found again, so there is a limit to it.
   function writeImportHistory(items, storage) {
-    try { (storage || defaultStorage()).setItem(COURIUS_IMPORTS_KEY, JSON.stringify(items.slice(0, 30))); } catch (_) {}
+    var total = 0;
+    var keep = items.slice(0, 30).filter(function (x, i) { total += String(x.payload || '').length; return i === 0 || total <= 400000; });
+    try { (storage || defaultStorage()).setItem(COURIUS_IMPORTS_KEY, JSON.stringify(keep)); } catch (_) {}
   }
 
   function recordImport(source, mode, stampIso, payload, storage) {
@@ -74,7 +77,11 @@
       }
       var id = newDocId();
       var cleanName = String(name || '').trim() || ('From ' + source);
-      target.setItem(DOC_PREFIX + id, payload);
+      try { target.setItem(DOC_PREFIX + id, payload); } catch (_) {
+        // Full: make the other scripts smaller, then try once more.
+        root.WTPack.makeRoom(target);
+        target.setItem(DOC_PREFIX + id, root.WTPack.pack(payload));
+      }
       docs.unshift({ id: id, name: cleanName.slice(0, 80), auto: false, updatedAt: Date.now() });
       target.setItem(DOCS_INDEX_KEY, JSON.stringify(docs));
       target.setItem(OPEN_REQUEST_KEY, JSON.stringify({ id: id, at: Date.now() }));

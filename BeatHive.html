@@ -13,6 +13,8 @@
     <link rel="stylesheet" href="shared-polish.css">
     <script src="shared-theme.js"></script>
     <script src="shared-toast.js"></script>
+    <script src="vendor/lz-string/lz-string.min.js"></script>
+    <script src="shared-pack.js"></script>
     <script src="shared-courius.js"></script>
     <script src="beathive-core.js"></script>
     <script src="shared-pwa.js"></script>
@@ -182,7 +184,7 @@
         }
         .source-badge[data-source="Joterie"] { color: var(--pink); border-color: color-mix(in srgb, var(--pink) 45%, transparent); }
         .source-badge[data-source="Synax"] { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
-        .source-badge[data-source="ThisButThat"] { color: #a78bfa; border-color: #a78bfa66; }
+        .source-badge[data-source="Twists"], .source-badge[data-source="ThisButThat"] { color: #a78bfa; border-color: #a78bfa66; }
         .premise-actions { display: flex; gap: 4px; align-items: center; }
         .premise-step-select {
             border: 1px solid var(--line);
@@ -416,7 +418,7 @@
         <div class="section-label"><span>Premise inbox</span><span id="inbox-count">0</span></div>
         <div class="inbox-add">
             <textarea id="inbox-input" rows="1" aria-label="New premise" placeholder="Jot a premise and press Enter"></textarea>
-            <p class="inbox-hint">Kept jots from Joterie, twists from ThisButThat, and Synax topics land here too. Drag a premise onto a step to use it.</p>
+            <p class="inbox-hint">Kept jots from Joterie, and words and twists from Synax, land here too. Drag a premise onto a step to use it.</p>
         </div>
         <div class="inbox-list" id="inbox-list"></div>
     </aside>

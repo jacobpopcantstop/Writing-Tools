@@ -102,7 +102,9 @@
 
     var popup = null;
     try {
-      popup = window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+      // "noopener" would always answer null, as if blocked, and open it twice.
+      popup = window.open(gmailUrl, '_blank');
+      if (popup) popup.opener = null;
     } catch (_) {}
     if (popup && !popup.closed) {
       logEvent({ tool: tool, kind: 'gmail', transport: 'gmail-popup', trimmed: trimmed });

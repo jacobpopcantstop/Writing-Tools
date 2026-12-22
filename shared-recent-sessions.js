@@ -34,7 +34,7 @@
   }
 
   function categoryForTool(tool) {
-    if (tool === 'Synax' || tool === 'ThisButThat' || tool === 'Joterie') return 'Ideation';
+    if (tool === 'Synax' || tool === 'Twists' || tool === 'Joterie') return 'Ideation';
     if (tool === 'BeatHive') return 'Drafting';
     if (tool === 'Courius' || tool === 'FeedbackForm') return 'Output';
     return 'Other';
@@ -135,7 +135,7 @@
     } catch (_) {}
 
     try {
-      // Read both active ThisButThat storage keys (cache v2 + history) and legacy key.
+      // Twists still use the keys from when they were ThisButThat (cache v2 + history) and legacy key.
       var twistRaw = localStorage.getItem('thisButThat_cachedTwists_v2') ||
         localStorage.getItem('writingtools_thisbutthat_cache_v1');
       var batches = twistRaw ? JSON.parse(twistRaw) : [];
@@ -148,18 +148,18 @@
       if (latestBatch || latestHist) {
         var useHist = latestHist && (!latestBatch || histTs >= batchTs);
         var topicText = useHist
-          ? (latestHist.prompt && latestHist.prompt.text) || 'This But That Session'
-          : (latestBatch.topic && latestBatch.topic.text) || 'This But That Session';
+          ? (latestHist.prompt && latestHist.prompt.text) || 'Twists'
+          : (latestBatch.topic && latestBatch.topic.text) || 'Twists';
         var twistCount = useHist
           ? (Array.isArray(latestHist.twists) ? latestHist.twists.length : 0)
           : (Array.isArray(latestBatch.twists) ? latestBatch.twists.length : 0);
         out.push({
-          id: 'recent-thisbutthat',
-          tool: 'ThisButThat',
-          category: categoryForTool('ThisButThat'),
+          id: 'recent-twists',
+          tool: 'Twists',
+          category: categoryForTool('Twists'),
           title: trimTitle(topicText, 28),
           meta: twistCount + ' twist' + (twistCount === 1 ? '' : 's') + (Array.isArray(historyList) && historyList.length ? (' · ' + historyList.length + ' saved') : ''),
-          path: 'ThisButThat.html',
+          path: 'Synax.html#twists',
           updatedAt: useHist ? histTs : batchTs,
           updatedLabel: ''
         });

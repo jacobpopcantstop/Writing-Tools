@@ -17,6 +17,8 @@
   <script src="shared-pwa.js"></script>
   <script src="shared-tool-manifest.js"></script>
   <script src="shared-recent-sessions.js"></script>
+  <script src="shared-export.js"></script>
+  <script src="synax-twists.js"></script>
   <script src="shared-embed.js"></script>
   <script src="shared-commands.js"></script>
   <script src="shared-command-palette.js"></script>
@@ -329,7 +331,54 @@
     }
     .snap-btn:hover { border-color: var(--pink); }
 
+    /* Twists */
+    [hidden] { display: none !important; }
+    #twists { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    #twists .action-row { margin: 0; }
+    #twists .grow { flex: 1; }
+    #twists .btn:disabled { opacity: .45; cursor: default; filter: none; border-color: var(--line); }
+    .everything { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    #twists input[type="text"] { border: 1px solid var(--line); background: var(--field); border-radius: 8px; padding: 8px 11px; font-size: 15px; min-width: 0; }
+    .twist-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .twist-top h2 { margin: 0; flex: 1 1 140px; }
+    .twist-top form { display: flex; gap: 6px; flex: 0 1 300px; }
+    .twist-top form input { flex: 1; }
+    .topics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .topic { display: grid; align-content: start; gap: 6px; min-height: 104px; padding: 14px; text-align: left; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    .topic:hover { border-color: var(--pink); }
+    .topic strong { font: 600 19px/1.2 var(--serif); overflow-wrap: anywhere; }
+    .topic span { color: var(--muted); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .topic[aria-pressed="true"] { border-color: var(--pink); box-shadow: inset 0 0 0 1px var(--pink); }
+    .topic.blank { background: var(--panel-2); animation: wait 1.2s ease-in-out infinite alternate; }
+    @keyframes wait { to { opacity: .5; } }
+    @media (prefers-reduced-motion: reduce) { .topic.blank { animation: none; } }
+    .about { margin: 0; color: var(--muted); max-width: 72ch; white-space: pre-line; }
+    .link { border: 0; background: none; padding: 4px 0; color: var(--pink); font-weight: 600; text-decoration: underline; }
+    #twists .pinned-chips { margin: 0; align-items: center; }
+    #twists button.chip:hover { border-color: var(--pink); }
+    .twist-form { display: flex; gap: 8px; align-items: end; }
+    .twist-form label { flex: 1; display: grid; gap: 6px; font: 600 clamp(20px, 3vw, 26px)/1.25 var(--serif); overflow-wrap: anywhere; min-width: 0; }
+    #twists .twist-form input { font: 500 17px/1.4 var(--ui); padding: 11px 13px; }
+    .twist-form .btn { padding: 12px 20px; font-size: 15px; }
+    .twists { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .twists li { display: flex; align-items: center; gap: 6px; }
+    .twists b { font: italic 600 17px/1 var(--serif); color: var(--pink); }
+    .twists input { flex: 1; }
+    .goal { margin: 0; color: var(--muted); font-size: 13px; }
+    .goal[data-medal]:not([data-medal=""]) { color: var(--text); font-weight: 600; }
+    .past { border-top: 1px solid var(--line); padding-top: 12px; }
+    .past > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+    .past-item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .past-item summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+    .past-item .snap-btn { margin-top: 6px; }
+    .past-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .past-head .btn { margin-left: auto; padding: 5px 10px; }
+    .past-item ul { margin: 6px 0 0; padding-left: 20px; }
+
     @media (max-width: 760px) {
+      .topics { grid-template-columns: 1fr; }
+      .topic { min-height: 0; }
+      #twists input[type="text"] { font-size: 16px; }
       .topbar { padding: 10px 14px; }
       .main { padding: 14px 14px 84px; }
       .mode-btn { flex: 1 1 calc(50% - 8px); }
@@ -365,7 +414,7 @@
 
       <div id="controls-bar" class="controls-bar"></div>
 
-      <div class="action-row">
+      <div class="action-row" id="word-actions">
         <button id="undo-btn" class="btn" type="button" title="Undo last generation" hidden>↶ Undo</button>
         <button id="generate-btn" class="btn primary" type="button">Generate <span style="opacity:.75;font-size:11px;">(Space)</span></button>
         <button id="spark-btn" class="btn" type="button" title="Generate a premise spark into the canvas">⚡ Spark Idea</button>
@@ -374,11 +423,12 @@
 
       <p id="source-note" class="source-note" role="status" hidden></p>
       <div id="cards-grid" class="cards-grid" aria-live="polite"></div>
+      <section id="twists" aria-label="Twists" hidden></section>
 
       <div class="status-strip">
         <span id="net-pill" class="pill" role="status">Built-in words</span>
         <span id="pack-pill" class="pill">Pack: Comedy / Everyday</span>
-        <span>Press Space to roll · Pin words to build on your Canvas</span>
+        <span id="roll-hint">Press Space to roll · Pin words to build on your Canvas</span>
       </div>
     </main>
 
@@ -413,7 +463,7 @@
     </div>
     <div class="dlg-body">
       <div class="setting-row">
-        <div><strong>Offline Local Only</strong><small>Skip Datamuse API and use built-in word packs</small></div>
+        <div><strong>Offline Local Only</strong><small>Use the built-in words and topics, without Datamuse or Wikipedia</small></div>
         <input id="opt-offline" type="checkbox">
       </div>
       <div class="setting-row">
@@ -572,7 +622,8 @@
         { id: 'random', label: 'Serendipity', desc: 'Word discovery (API + pack)' },
         { id: 'triad', label: 'Narrative', desc: 'Actor, Action, Setting' },
         { id: 'context', label: 'Context', desc: 'Thematic associations' },
-        { id: 'rhyme', label: 'Phonetics', desc: 'Perfect & near rhymes' }
+        { id: 'rhyme', label: 'Phonetics', desc: 'Perfect & near rhymes' },
+        { id: 'twists', label: 'Twists', desc: 'This, but that' }
       ];
 
       var SEED_CONCEPTS = [
@@ -745,6 +796,7 @@
 
       // ===== Generation =====
       async function generate() {
+        if (state.mode === 'twists') return twists.load();
         if (isLoading) return;
         isLoading = true;
         var btn = $('generate-btn');
@@ -1000,7 +1052,9 @@
             updateStatusPills();
             renderControls();
             renderModes();
-            if (m.id !== 'rhyme' || state.contextInput.trim()) generate();
+            showMode();
+            persistState();
+            if (m.id !== 'twists' && (m.id !== 'rhyme' || state.contextInput.trim())) generate();
           };
           bar.appendChild(btn);
         });
@@ -1205,6 +1259,12 @@
       function updateStatusPills() {
         var net = $('net-pill');
         var usesDictionary = state.mode === 'context' || state.mode === 'rhyme' || state.mode === 'random';
+        if (state.mode === 'twists') {
+          net.textContent = state.offlineMode ? 'Offline by choice' : lookup === 'failed' ? 'Built-in topics' : 'Topics from Wikipedia';
+          net.title = 'Your own topics and twists are never sent anywhere';
+          net.classList.toggle('ok', lookup === 'ok');
+          return;
+        }
         net.textContent = state.offlineMode ? 'Offline by choice' : lookup === 'failed' ? 'Dictionary unreachable' : usesDictionary ? 'Online dictionary' : 'Built-in words';
         net.title = usesDictionary && !state.offlineMode ? 'The words you type here are looked up at datamuse.com' : '';
         net.classList.toggle('ok', lookup === 'ok');
@@ -1252,7 +1312,42 @@
         renderCards();
         renderCanvas();
         updateStatusPills();
+        showMode();
       }
+
+      // ===== Twists: topics to bend, in their own panel =====
+      var twists = SynaxTwists.mount($('twists'), {
+        notify: notify,
+        offline: function () { return state.offlineMode; },
+        pinned: function (text) { return state.pinned.some(function (p) { return p.word === text; }); },
+        pin: function (text) { togglePin(text, 'Twist'); },
+        changed: function (note) {
+          if (state.mode !== 'twists') return;
+          sourceNote = note;
+          lookup = note ? 'failed' : 'ok';
+          renderSourceNote();
+          updateStatusPills();
+        }
+      });
+      window.synaxTwists = twists;
+
+      function showMode() {
+        var on = state.mode === 'twists';
+        ['controls-bar', 'word-actions', 'cards-grid', 'pack-pill', 'roll-hint'].forEach(function (id) { $(id).hidden = on; });
+        $('twists').hidden = !on;
+        if (on) twists.show();
+      }
+
+      // Synax.html#twists, also where ThisButThat.html now leads. The hash is
+      // used up, so asking for it again works after switching modes.
+      function takeHash() {
+        if (!/^#twists$/i.test(location.hash)) return false;
+        history.replaceState(null, '', location.pathname + location.search);
+        state.mode = 'twists';
+        persistState();
+        return true;
+      }
+      window.addEventListener('hashchange', function () { if (takeHash()) renderAll(); });
 
       function setCanvasOpen(open) {
         $('canvas-drawer').classList.toggle('open', !!open);
@@ -1264,7 +1359,7 @@
         autoTimer = null;
         if (state.autoGen) {
           autoTimer = setInterval(function () {
-            if (!isLoading) generate();
+            if (!isLoading && state.mode !== 'twists') generate();
           }, state.autoGenInterval * 1000);
         }
       }
@@ -1349,7 +1444,7 @@
         if (e.code === 'Space' && !e.metaKey && !e.ctrlKey && !e.altKey) {
           var tag = (e.target && e.target.tagName) || '';
           if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].indexOf(tag) !== -1) return;
-          if ($('settings-dialog').open) return;
+          if ($('settings-dialog').open || state.mode === 'twists') return;
           e.preventDefault();
           generate();
         }
@@ -1369,8 +1464,8 @@
       });
 
       window.WTToolActions = {
-        exportPrimary: downloadMarkdown,
-        handoffPrimary: function () { sendToBeatHive(false); },
+        exportPrimary: function () { if (state.mode === 'twists') twists.download(); else downloadMarkdown(); },
+        handoffPrimary: function () { if (state.mode === 'twists') twists.send(); else sendToBeatHive(false); },
         toggleTheme: toggleTheme
       };
 
@@ -1378,8 +1473,9 @@
       applyTheme(window.WTTheme ? window.WTTheme.get() : (localStorage.getItem('writingtools_theme') || 'dark'));
       localKnownRevision = parseInt(localStorage.getItem(SYNAX_REV_KEY) || '0', 10) || 0;
       loadState();
+      takeHash();
       renderAll();
-      if (!state.words.length) generate();
+      if (!state.words.length && state.mode !== 'twists') generate();
       syncAutoTimer();
     })();
   </script>

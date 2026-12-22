@@ -343,9 +343,12 @@ EDITOR.addEventListener('compositionend', () => { Live.composing = false; if (Li
 // --- Undo that only takes back your own changes
 function sharedStep(which) {
   pushPage();
+  const stack = Live.session.undoer[which + 'Stack'];
+  Live.editLabel = (stack.length && stack[stack.length - 1].meta.get('label')) || '';
   const step = Live.session[which]();
   const change = Live.change;
   Live.change = null;
+  const before = History.stack[History.index].blocks;
   if (!step || !change) { say(which === 'undo' ? 'Nothing of yours to undo' : 'Nothing to redo'); return; }
   drawChange(change);
   hideDropdown();
@@ -356,6 +359,7 @@ function sharedStep(which) {
     setCaret(node, at && lineNodes.get(at.id) === node ? Math.min(at.offset, getPureText(node).length) : getPureText(node).length);
   }
   rebaseHistory();
+  tellWords(which, Live.editLabel, WTWriting.shift(before, History.stack[History.index].blocks));
   afterChange();
 }
 function caretSpot() {
@@ -408,7 +412,10 @@ saveListeners.push(persistLive);
 function makeSession() {
   const s = WTSync.open(WTYjs, { types: ELEMENT_TYPES, attrs: BLOCK_ATTRS, title: SHARED_TITLE, settings: SHARED_SETTINGS });
   s.onChange(noteChange);
-  s.undoer.on('stack-item-added', (e) => { e.stackItem.meta.set('caret', e.type === 'undo' ? Live.caretBefore : caretSpot()); });
+  s.undoer.on('stack-item-added', (e) => {
+    e.stackItem.meta.set('label', Live.editLabel || '');
+    e.stackItem.meta.set('caret', e.type === 'undo' ? Live.caretBefore : caretSpot());
+  });
   s.onUpdate((update, from) => { Live.unsaved.push(update); Live.links.forEach((t) => { if (t !== from) t.send(update); }); });
   return s;
 }
@@ -854,7 +861,8 @@ function goToWriter(id) {
   goToBlock(node, at.offset);
 }
 
-editListeners.push((kind) => {
+editListeners.push((kind, label) => {
+  Live.editLabel = label || '';
   pushPage({ fresh: kind !== 'type' && kind !== 'delete' });
   if (Live.session) Live.caretBefore = caretSpot();
 });

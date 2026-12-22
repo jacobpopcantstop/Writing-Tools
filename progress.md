@@ -117,3 +117,13 @@ Prompt: get the tools to top quality (priority: Courius, then BeatHive/Synax/Jot
 - Synax says when its online dictionary cannot be reached. It used to deal random words under an "Online" badge. ThisButThat's topic cards work from the keyboard.
 - Fixed: every Courius dialog (Scripts, Settings, Shortcuts) collapsed to one line in Safari. `flex: 1` inside a dialog with only a maximum height resolves to no height in WebKit. Test dialogs in WebKit as well as Chromium.
 - Courius installs as its own app, with PNG icons, and can open `.fdx` and `.fountain` files from the desktop. Opening a script from the desktop has not been tried on a real computer yet.
+
+## Writing together, twists, stats and room (December 2026)
+
+- **Live co-writing without a server.** A live link connects browsers directly (WebRTC, introduced over public Nostr relays); a shared folder in Google Drive, Dropbox, iCloud or OneDrive carries changes as files. Both feed one Yjs document per script. Google's own co-editing service for Drive files closed in 2019, which is why the folder route syncs files instead.
+- The page stays the source of truth. A shared script is one entry per line, so moving a scene while someone types in it keeps both. Someone joining never adds their own starting text. If the saved page and the saved shared state disagree after a crash, the shared version wins and the page is kept as a draft.
+- Tested with several browsers on one machine, a local relay and a simulated Drive folder. **Not tested:** two real networks, the public relays, a real Drive or Dropbox client, Safari on a Mac or iPhone.
+- **ThisButThat is now Synax's Twists mode**, with the same saved data. Every export covers everything ever written there, twists are saved as they are added, and past topics can be opened again.
+- **Your writing**: words, cuts, time and sessions per day and script, with goal, streak, chart, table and CSV. The old goal counter forgot words when switching scripts and counted imported text; this one does neither.
+- **Storage**: parked scripts and recovery copies are compressed when space gets short. Restoring a backup now either works completely or changes nothing, and no longer hides scripts that were made since the backup.
+- Fixed: Gmail drafts could open twice, because `window.open` with `noopener` always answers `null`, which looked like a blocked window.

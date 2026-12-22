@@ -20,7 +20,8 @@ let localKnownRevision = 0;
 
 // --- Safe writes ---------------------------------------------------------------
 // localStorage holds about five million characters for the whole suite. When
-// it fills up, old recovery copies are dropped before any script is refused.
+// it fills up, parked scripts are compressed and then old recovery copies are
+// dropped before any script is refused.
 let storageFull = false;
 function safeSet(key, value) {
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -29,6 +30,7 @@ function safeSet(key, value) {
       if (storageFull) { storageFull = false; onStorageHealth(false); }
       return true;
     } catch (_) {
+      if (attempt === 0 && WTPack.makeRoom(localStorage)) continue;
       const snaps = key === STORAGE_SNAPSHOTS_KEY ? [] : getSnapshotList();
       if (!snaps.length) break;
       try {
@@ -87,8 +89,12 @@ function getActiveDocId() { return localStorage.getItem(ACTIVE_DOC_KEY) || ''; }
 function setActiveDocId(id) { safeSet(ACTIVE_DOC_KEY, String(id || '')); }
 function getActiveDoc() { return getDocs().find((d) => d.id === getActiveDocId()) || null; }
 function newDocId() { return 'doc_' + Date.now() + '_' + Math.floor(Math.random() * 100000); }
-function getDocContent(id) { return localStorage.getItem(DOC_CONTENT_PREFIX + id) || ''; }
-function setDocContent(id, html) { return safeSet(DOC_CONTENT_PREFIX + id, String(html || '')); }
+// Read and write parked scripts only through these: they may be compressed.
+function getDocContent(id) { return WTPack.unpack(localStorage.getItem(DOC_CONTENT_PREFIX + id) || ''); }
+function setDocContent(id, html) {
+  const text = String(html || '');
+  return safeSet(DOC_CONTENT_PREFIX + id, WTPack.parked(localStorage, text)) || safeSet(DOC_CONTENT_PREFIX + id, WTPack.pack(text));
+}
 function removeDocContent(id) { localStorage.removeItem(DOC_CONTENT_PREFIX + id); }
 
 function defaultDocName() {
@@ -142,7 +148,7 @@ function forgetSettings() { settingsCache = null; }
 
 // --- Recovery snapshots -----------------------------------------------------------------
 const SNAPSHOT_LIMIT = 20;
-const SNAPSHOT_CHARS = 1200000;
+const SNAPSHOT_CHARS = 600000; // as stored, which is several times what it holds
 function getSnapshotList() {
   const list = readJson(STORAGE_SNAPSHOTS_KEY, []);
   return Array.isArray(list) ? list : [];
@@ -157,7 +163,7 @@ function saveRecoverySnapshot(html, reason, meta) {
     reason: String(reason || 'autosave'),
     sourceTab: COURIUS_TAB_ID,
     meta: meta && typeof meta === 'object' ? meta : {},
-    payload: payload
+    payload: WTPack.pack(payload)
   });
   let total = 0;
   const keep = snaps.slice(0, SNAPSHOT_LIMIT).filter((s, i) => {
