@@ -403,7 +403,7 @@ function duplicateScript(id) {
   const at = docs.findIndex((d) => d.id === id);
   if (at < 0) return;
   const html = id === getActiveDocId() ? getEditorHtmlForStorage() : getDocContent(id);
-  const copy = Object.assign({}, docs[at], { id: newDocId(), copiedAt: 0, name: (docs[at].name || 'Untitled Script').slice(0, 70) + ' copy', auto: false, updatedAt: Date.now() });
+  const copy = Object.assign({}, docs[at], { id: newDocId(), copiedAt: 0, live: undefined, name: (docs[at].name || 'Untitled Script').slice(0, 70) + ' copy', auto: false, updatedAt: Date.now() });
   if (!setDocContent(copy.id, html)) { say('Storage is full, so the script could not be duplicated.', 'error'); return; }
   docs.splice(at + 1, 0, copy);
   saveDocs(docs);
@@ -432,6 +432,7 @@ async function deleteScript(id) {
   }
   Drafts.removeForDoc(id).catch(() => {});
   FileStore.remove(id).catch(() => {});
+  forgetLive(id);
   say('Deleted. A copy is in Recovery if you change your mind.');
 }
 
@@ -452,7 +453,7 @@ function openScripts() {
     const active = d.id === getActiveDocId();
     const words = String(active ? getEditorHtmlForStorage() : getDocContent(d.id)).replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
     return '<li class="' + (active ? 'on' : '') + '" data-id="' + escapeHtml(d.id) + '"><button type="button" class="row-main" data-do="open"><strong>' + escapeHtml(d.name || 'Untitled Script') + '</strong>' +
-      '<span>' + (d.pages ? d.pages + (d.pages === 1 ? ' page' : ' pages') + ' · ' : '') + words.toLocaleString() + ' words · ' + escapeHtml(ago(d.updatedAt)) + '</span></button>' +
+      '<span>' + (d.pages ? d.pages + (d.pages === 1 ? ' page' : ' pages') + ' · ' : '') + words.toLocaleString() + ' words · ' + escapeHtml(ago(d.updatedAt)) + (d.live ? ' · written together' : '') + '</span></button>' +
       '<button type="button" class="icon-btn" data-do="rename" title="Rename">' + icon('pencil') + '</button>' +
       '<button type="button" class="icon-btn" data-do="copy" title="Duplicate">' + icon('copy') + '</button>' +
       '<button type="button" class="icon-btn" data-do="delete" title="Delete">' + icon('trash') + '</button></li>';
@@ -1275,6 +1276,7 @@ function moreMenu() {
     isPhone() ? { label: 'Theme', icon: 'sun', run: toggleTheme } : null,
     { label: 'New script…', icon: 'plus', run: openScripts },
     { label: 'Open PDF, FDX, Fountain or text…', icon: 'upload', run: openFromComputer },
+    { label: 'Write together…', icon: 'users', run: openLive },
     { label: 'Review a co-writer’s version…', icon: 'compare', run: reviewFromFile },
     '-',
     { label: 'Find and replace', icon: 'search', hint: modKey + 'F', run: () => { setWorkspace('write'); openFind(); } },
@@ -1300,7 +1302,7 @@ function paletteCommands() {
     c(isPro() ? 'Switch to Simple mode' : 'Switch to Pro mode', '', () => setMode(isPro() ? 'simple' : 'pro'), 'mode'),
     c('Write', 'Go to the script', () => setWorkspace('write')), c('Board', 'Scene cards and structure', () => setWorkspace('board'), 'cards outline'), c('Reports', 'Scenes, cast, locations', () => setWorkspace('reports'), 'stats breakdown'),
     c('Table Read', 'Hear the script out loud', startTableRead, 'voice speech listen'), c('Focus mode', 'Hide everything but the page', () => setFocusMode(!prefs.focus)), c('Typewriter scrolling', '', () => setTypewriter(!prefs.typewriter)),
-    c('Title Page', 'Add or remove', toggleTitlePage), c('Settings', '', openSettings, 'preferences'), c('Keyboard Shortcuts', '', openHelp, 'help'), c('High contrast', 'Theme', () => setTheme('contrast'), 'accessibility theme'), c('Review a Co-writer’s Version', 'Merge changes from a file', reviewFromFile, 'merge compare collaborate'), c('Save to a File', 'Keep a copy on this computer', saveToFile, 'disk backup sync'), c('Daily Word Goal', '', askGoal), c('Copy Sketch Critique Prompt', 'For any AI chat', copyCritiquePrompt)
+    c('Title Page', 'Add or remove', toggleTitlePage), c('Settings', '', openSettings, 'preferences'), c('Keyboard Shortcuts', '', openHelp, 'help'), c('High contrast', 'Theme', () => setTheme('contrast'), 'accessibility theme'), c('Write Together', 'Invite someone, or join them', openLive, 'live share collaborate co-write google drive folder link'), c('Review a Co-writer’s Version', 'Merge changes from a file', reviewFromFile, 'merge compare collaborate'), c('Save to a File', 'Keep a copy on this computer', saveToFile, 'disk backup sync'), c('Daily Word Goal', '', askGoal), c('Copy Sketch Critique Prompt', 'For any AI chat', copyCritiquePrompt)
   ].concat(proCommands().map((x) => c(x[0], x[1], x[2], x[3])));
   TOOL_LIST.forEach((t) => list.push(c(t.label, t.note + ' (' + t.id + ')', () => openSuitePath(t.path), t.id)));
   if (layout) layout.scenes.forEach((s) => { if (s.heading.trim()) list.push(c(s.number + '. ' + WTLayout.upper(s.heading), 'Go to scene', () => { setWorkspace('write'); goToBlock(layout.elements[s.el].node); }, 'scene')); });
@@ -1500,6 +1502,7 @@ if (window.visualViewport) {
 // Links from the hub: #new, #new/feature, #script/<id>, #simple, #pro, and
 // the workspaces, such as #board or #ideas/synax.
 function route() {
+  if (routeLive()) return;
   const go = location.hash.match(/^#(new|script|simple|pro)(?:\/([\w-]+))?$/i);
   if (go) {
     const what = go[1].toLowerCase();

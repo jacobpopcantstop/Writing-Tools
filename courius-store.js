@@ -67,6 +67,8 @@ const DEFAULT_PREFS = {
   pageFont: 'courier',   // courier | legible, on screen only
   copySnooze: 0,
   shortcuts: '',
+  coName: '',            // the name co-writers see
+  liveRelays: [],        // introduction servers for live links; empty = the built-in list
   voices: {}
 };
 let prefs = Object.assign({}, DEFAULT_PREFS, readJson(PREFS_KEY, {}));
@@ -125,6 +127,7 @@ function docSettings() {
   }
   return settingsCache;
 }
+let onDocSettings = () => {};
 function setDocSettings(patch) {
   const next = Object.assign(docSettings(), patch);
   const docs = getDocs();
@@ -133,6 +136,7 @@ function setDocSettings(patch) {
     doc.pro = next;
     saveDocs(docs);
   }
+  onDocSettings(patch);
 }
 function forgetSettings() { settingsCache = null; }
 

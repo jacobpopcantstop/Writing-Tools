@@ -1,0 +1,1 @@
+export { Doc, Map, Array, Text, UndoManager, applyUpdate, encodeStateAsUpdate, encodeStateVector, mergeUpdates, createRelativePositionFromTypeIndex, createAbsolutePositionFromRelativePosition, relativePositionToJSON, createRelativePositionFromJSON } from 'yjs';

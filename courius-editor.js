@@ -557,7 +557,15 @@ function restoreState(state) {
   History.kind = '';
   afterChange();
 }
+// Shared scripts bring their own undo, which leaves other people's work alone.
+let sharedUndo = null;
+function rebaseHistory() {
+  flushMutations();
+  const top = History.stack[History.index];
+  if (top) top.blocks = Array.from(EDITOR.children, blockHtml);
+}
 function undo() {
+  if (sharedUndo) { sharedUndo.undo(); return; }
   recordHistory('edit');
   if (History.index <= 0) { say('Nothing to undo'); return; }
   const label = History.stack[History.index].label;
@@ -566,6 +574,7 @@ function undo() {
   if (label) say('Undid ' + label);
 }
 function redo() {
+  if (sharedUndo) { sharedUndo.redo(); return; }
   if (History.index >= History.stack.length - 1) { say('Nothing to redo'); return; }
   History.index += 1;
   restoreState(History.stack[History.index]);
@@ -603,6 +612,7 @@ function trackRevisions() {
 
 // ===== The one path every edit goes through =====
 const layoutListeners = [];
+const editListeners = [];
 let layout = null;
 let layoutFrame = 0;
 let saveTimer = 0;
@@ -611,7 +621,9 @@ let revealCaret = false;
 function contentChanged(kind, label) {
   flushMutations();
   trackRevisions();
-  if (recordHistory(kind || 'edit', label)) afterChange();
+  if (!recordHistory(kind || 'edit', label)) return;
+  editListeners.forEach((fn) => fn(kind || 'edit'));
+  afterChange();
 }
 function afterChange() {
   revealCaret = true;
