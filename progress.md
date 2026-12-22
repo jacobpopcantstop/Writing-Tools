@@ -107,3 +107,13 @@ Prompt: get the tools to top quality (priority: Courius, then BeatHive/Synax/Jot
 - ThisButThat falls back to a built-in topic list when Wikipedia is out of reach, instead of offering a topic called "API Error".
 - The hub leads with Courius and your scripts. Backups now include saved drafts (format version 2; version 1 files still restore).
 - The service worker takes pages, scripts and styles from the network first, so a deploy can never pair a new page with an old script.
+
+## Files, co-writers and accessibility (December 2026)
+
+- Scripts can be saved to a real file as you write (Chrome and Edge), with outside changes noticed and never overwritten. Other browsers get a reminder to download a copy.
+- Another writer's version can be reviewed change by change and merged. An exported copy is kept as the common starting point, so each change is credited to a writer.
+- Keyboard and screen-reader pass over Courius and every tool, a high-contrast theme, and an easier-to-read page font that keeps the same page breaks. axe-core reports nothing on any screen.
+- A first visit offers an example script, a format or a file, instead of only a blank page.
+- Synax says when its online dictionary cannot be reached. It used to deal random words under an "Online" badge. ThisButThat's topic cards work from the keyboard.
+- Fixed: every Courius dialog (Scripts, Settings, Shortcuts) collapsed to one line in Safari. `flex: 1` inside a dialog with only a maximum height resolves to no height in WebKit. Test dialogs in WebKit as well as Chromium.
+- Courius installs as its own app, with PNG icons, and can open `.fdx` and `.fountain` files from the desktop. Opening a script from the desktop has not been tried on a real computer yet.

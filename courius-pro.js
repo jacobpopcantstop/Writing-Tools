@@ -62,7 +62,7 @@ function inspectScene(body) {
   }
   const bd = readBreakdown(headNode);
   const found = capsInScene(s, r).filter((w) => !Object.values(bd).join(',').toUpperCase().split(/\s*,\s*/).includes(w));
-  body.innerHTML = '<h3 class="scene-name">' + escapeHtml(s.number) + '. ' + escapeHtml(s.location || 'Untitled scene') + '</h3><p class="facts">' + facts + '</p>' +
+  body.innerHTML = '<h2 class="scene-name">' + escapeHtml(s.number) + '. ' + escapeHtml(s.location || 'Untitled scene') + '</h2><p class="facts">' + facts + '</p>' +
     '<label>Synopsis<textarea class="field" id="ins-syn" rows="3" placeholder="What happens, in a line">' + escapeHtml(headNode.getAttribute('data-syn') || '') + '</textarea></label>' +
     '<div class="pair"><div><span class="lab">Color</span>' + swatches(headNode.getAttribute('data-color')) + '</div></div>' +
     '<label>Status<select class="field" id="ins-status">' + STATUSES.map((x) => '<option' + (x === (headNode.getAttribute('data-status') || '') ? ' selected' : '') + ' value="' + x + '">' + (x || 'None') + '</option>').join('') + '</select></label>' +
@@ -321,12 +321,14 @@ async function inspectDrafts(body) {
   if (insTab !== 'drafts') return;
   body.innerHTML = '<div class="stack"><button type="button" class="btn primary" data-d="save">' + icon('flag') + 'Save this draft</button></div>' +
     (failed ? '<p class="muted">This browser is blocking draft storage, which private windows often do.</p>' : '') +
+    '<button type="button" class="btn" data-d="merge">' + icon('compare') + 'Review a co-writer’s version</button>' +
     (list.length ? '<ul class="drafts">' + list.map((d) => '<li data-id="' + d.id + '"><button type="button" class="row-main" data-d="compare"><strong>' + escapeHtml(d.name || 'Automatic copy') + '</strong><span>' + escapeHtml(ago(d.at)) + ' · ' + (d.pages || 1) + (d.pages > 1 ? ' pages' : ' page') + '</span></button>' +
       '<button type="button" class="icon-btn" data-d="delete" aria-label="Delete draft">' + icon('trash') + '</button></li>').join('') + '</ul>'
       : '<p class="muted">Saved drafts appear here. Courius also keeps an automatic copy every ten minutes while you write.</p>') +
     '<p class="muted">Drafts live in this browser. The backup on the Writing Tools home page includes them.</p>';
   body.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', async () => {
     if (b.dataset.d === 'save') { saveDraft(); return; }
+    if (b.dataset.d === 'merge') { reviewFromFile(); return; }
     const draft = list.find((d) => d.id === b.closest('li').dataset.id);
     if (b.dataset.d === 'compare') { compareDraft(draft); return; }
     if (await ask({ title: 'Delete “' + (draft.name || 'Automatic copy') + '”?', ok: 'Delete draft', danger: true })) {
@@ -419,7 +421,8 @@ const TEMPLATES = {
 };
 let boardView = 'cards';
 
-function renderBoard() {
+function renderBoard() { keepFocus($('board'), drawBoard); }
+function drawBoard() {
   const root = $('board');
   if (!layout || (root.contains(document.activeElement) && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName))) return;
   const pro = docSettings();
@@ -577,8 +580,8 @@ function renderReports() {
     tile('Scenes', r.scenes.length, r.locations.length + (r.locations.length === 1 ? ' location' : ' locations')) + tile('Speaking parts', r.cast.length, r.speeches + ' speeches') +
     tile('Dialogue', talk + '%', 'of ' + (r.dialogueWords + r.actionWords).toLocaleString() + ' words') + '</div>' +
     (r.scenes.length > 1 ? '<figure class="columns"><figcaption>Scene length <span class="muted">longest ' + WTLayout.formatEighths(longest) + ' pages</span></figcaption><div style="max-width:' + r.scenes.length * 28 + 'px">' + columns + '</div></figure>' : '') +
-    '<div class="tabs report-tabs" role="tablist">' + [['scenes', 'Scenes'], ['cast', 'Characters'], ['places', 'Locations'], ['breakdown', 'Breakdown']].map(([k, l]) => '<button type="button" role="tab" data-report="' + k + '" aria-selected="' + (k === reportTab) + '">' + l + '</button>').join('') +
-    '<span class="grow"></span><button type="button" class="btn small" data-csv>' + icon('download') + 'CSV</button></div>' +
+    '<div class="tabs report-tabs"><div role="tablist" aria-label="Reports">' + [['scenes', 'Scenes'], ['cast', 'Characters'], ['places', 'Locations'], ['breakdown', 'Breakdown']].map(([k, l]) => '<button type="button" role="tab" data-report="' + k + '" aria-selected="' + (k === reportTab) + '">' + l + '</button>').join('') +
+    '</div><span class="grow"></span><button type="button" class="btn small" data-csv>' + icon('download') + 'CSV</button></div>' +
     (data.rows.length ? '<div class="table-wrap"><table><thead><tr>' + data.head.map((h, i) => '<th' + (data.num.includes(i) ? ' class="n"' : '') + '>' + h + '</th>').join('') + '</tr></thead><tbody>' +
       data.rows.map((row, i) => '<tr' + (data.links ? ' data-link="' + escapeHtml(data.links[i]) + '" tabindex="0"' : '') + '>' + row.map((c, n) => '<td' + (data.num.includes(n) ? ' class="n"' : '') + '>' + (n === data.bar ? '<span class="share"><i style="width:' + parseFloat(c) + '%"></i></span>' : '') + escapeHtml(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
       : '<p class="empty">' + data.empty + '</p>');

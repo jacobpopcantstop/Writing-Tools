@@ -42,6 +42,15 @@ function say(message, kind) {
   else STATUS.textContent = message;
 }
 
+// Speaks to screen readers without showing anything.
+let announceTimer = 0;
+function announce(text, delay) {
+  const live = document.getElementById('sr-live');
+  clearTimeout(announceTimer);
+  live.textContent = '';
+  if (text) announceTimer = setTimeout(() => { live.textContent = text; }, delay || 80);
+}
+
 // ===== Reading blocks =====
 
 function isTitlePage(node) { return !!(node && node.classList && node.classList.contains('title-page-container')); }
@@ -622,6 +631,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => saveNow('autosave'), 700);
 }
 
+const saveListeners = [];
 let conflictTold = false;
 function saveNow(reason) {
   clearTimeout(saveTimer);
@@ -632,6 +642,7 @@ function saveNow(reason) {
     STATUS.textContent = 'Saved';
     conflictTold = false;
     touchActiveDoc();
+    saveListeners.forEach((fn) => fn(reason));
   } else if (result === 'conflict') {
     STATUS.textContent = 'Newer copy in another tab';
     if (!conflictTold) say('Another tab saved this script. Your version is in Recovery.', 'error');
@@ -1395,6 +1406,8 @@ const TRANSITIONS = ['CUT TO:', 'SMASH CUT TO:', 'MATCH CUT TO:', 'DISSOLVE TO:'
 function dropdownOpen() { return DROPDOWN.classList.contains('visible'); }
 function hideDropdown() {
   DROPDOWN.classList.remove('visible');
+  EDITOR.removeAttribute('aria-activedescendant');
+  EDITOR.removeAttribute('aria-controls');
   drop.items = [];
   drop.block = null;
   drop.mode = 'text';
@@ -1509,6 +1522,8 @@ function showElementMenu(block) {
 function showDropdown() {
   renderDropdown();
   DROPDOWN.classList.add('visible');
+  EDITOR.setAttribute('aria-controls', DROPDOWN.id);
+  if (drop.mode === 'text') announce(drop.items[0] + '. ' + (drop.items.length > 1 ? drop.items.length + ' suggestions, ' : 'Suggestion, ') + 'Tab accepts.', 500);
   const r = drop.block.getBoundingClientRect();
   const h = DROPDOWN.offsetHeight;
   const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -1523,6 +1538,7 @@ function renderDropdown() {
     const item = document.createElement('div');
     item.className = 'autocomplete-item' + (i === drop.index ? ' active' : '');
     item.setAttribute('role', 'option');
+    item.id = 'choice-' + i;
     item.setAttribute('aria-selected', String(i === drop.index));
     item.textContent = menu ? DISPLAY_NAMES[value] : value;
     item.addEventListener('mousedown', (e) => {
@@ -1541,6 +1557,7 @@ function moveDropdown(delta, wrap) {
   drop.index = wrap ? (drop.index + delta + n) % n : Math.max(0, Math.min(n - 1, drop.index + delta));
   if (drop.mode === 'elements') applyMenuChoice();
   renderDropdown();
+  if (drop.mode === 'text') EDITOR.setAttribute('aria-activedescendant', 'choice-' + drop.index);
 }
 function applyMenuChoice() {
   const { block, items, index, mode } = drop;
