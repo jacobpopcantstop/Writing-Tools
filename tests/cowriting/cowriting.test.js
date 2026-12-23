@@ -20,8 +20,8 @@ async function until(check, ms = 15000) {
 test('home: Courius is the front page, and only /courius is served', async () => {
   const get = (at, o) => fetch(world.site + at, Object.assign({ redirect: 'manual' }, o));
   const bare = await get('/courius?x=1');
-  assert.equal(bare.status, 308);
-  assert.equal(new URL(bare.headers.get('location')).pathname, '/courius/');
+  assert.equal(bare.status, 302);
+  assert.equal(new URL(bare.headers.get('location'), world.home).pathname, '/courius/');
   const front = await get('/courius/', { headers: { cookie: 'main=site' } });
   assert.equal(front.status, 200);
   assert.match(await front.text(), /<title>Courius/);
@@ -35,6 +35,24 @@ test('home: Courius is the front page, and only /courius is served', async () =>
   assert.equal((await get('/courius/', { method: 'POST' })).status, 405);
   assert.equal(await (await get('/coriander')).text(), 'the main site');
   assert.notEqual((await get('/courius/%2e%2e/secret')).status, 200);
+});
+
+test('home: a browser that remembers the main site\'s old redirect still gets in', async () => {
+  const maya = await world.person('Maya');
+  const context = await maya.context.browser().newContext();
+  const page = await context.newPage();
+  world.main.before = true;
+  await page.goto(world.home + '/');
+  assert.equal(page.url(), world.home);
+  assert.equal(await page.textContent('body'), 'the main site');
+  world.main.before = false;
+  for (const at of ['/', '', '/']) {
+    await page.goto(world.home + at);
+    assert.match(await page.title(), /Courius/);
+    assert.ok(page.url().startsWith(world.home + '/'), page.url());
+  }
+  await context.close();
+  await maya.context.close();
 });
 
 test('home: the other tools, invite links and working offline', async () => {

@@ -27,7 +27,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 // /courius/mailbox to the other, and /Writing-Tools/ stands in for GitHub Pages.
 function startSite() {
   const seen = [];
-  const service = (url) => (/^\/courius\/mailbox(\/|\?|$)/.test(url) ? MAILBOX : /^\/courius(\/|\?|$)/.test(url) ? HOME : 0);
+  const main = { before: false }; // true: as it was before /courius had a home
+  const service = (url) => (main.before ? 0 : /^\/courius\/mailbox(\/|\?|$)/.test(url) ? MAILBOX : /^\/courius(\/|\?|$)/.test(url) ? HOME : 0);
   const server = http.createServer((req, res) => {
     const port = service(req.url);
     if (port) {
@@ -38,6 +39,7 @@ function startSite() {
     }
     seen.push({ url: req.url, headers: req.headers });
     const at = decodeURIComponent(new URL(req.url, site).pathname);
+    if (at === '/courius/') { res.writeHead(308, { location: '/courius' }).end(); return; }
     if (!at.startsWith('/Writing-Tools/')) { res.writeHead(404).end('the main site'); return; }
     const file = path.join(ROOT, path.normalize(at.slice(14)));
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
@@ -57,7 +59,7 @@ function startSite() {
     const end = () => { to.destroy(); socket.destroy(); };
     [to, socket].forEach((s) => { s.on('error', end); s.on('close', end); });
   });
-  return new Promise((done) => server.listen(SITE, () => done({ seen: seen, close: () => { server.close(); server.closeAllConnections(); } })));
+  return new Promise((done) => server.listen(SITE, () => done({ seen: seen, main: main, close: () => { server.close(); server.closeAllConnections(); } })));
 }
 
 async function startWorker(folder, port, vars, ready) {
@@ -151,6 +153,6 @@ async function start() {
       await new Promise((done) => setTimeout(done, 150));
     }
   }
-  return { person, alike, errors, site, home, mailbox, seen: web.seen, stop: async () => { await browser.close(); relay.stop(); box.stop(); front.stop(); web.close(); } };
+  return { person, alike, errors, site, home, mailbox, seen: web.seen, main: web.main, stop: async () => { await browser.close(); relay.stop(); box.stop(); front.stop(); web.close(); } };
 }
 module.exports = { start };

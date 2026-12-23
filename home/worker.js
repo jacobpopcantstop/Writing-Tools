@@ -14,11 +14,22 @@
 const PASS_ON = ['accept', 'if-none-match', 'if-modified-since', 'range'];
 const KEEP_BACK = ['access-control-allow-origin', 'set-cookie', 'via', 'x-fastly-request-id', 'x-github-request-id', 'x-origin-cache', 'x-proxy-cache', 'x-served-by', 'x-timer', 'x-cache', 'x-cache-hits'];
 
+// /courius -> /courius/. Before Courius moved in, the main site sent visitors
+// the other way for good, and browsers remember that. Someone who is back
+// within seconds is going round in circles: make the browser forget it.
+function enter(request, base, search) {
+  const again = /(?:^|;\s*)courius_in=1/.test(request.headers.get('cookie') || '');
+  const headers = new Headers({ location: base + '/' + (again ? '?in' : search), 'cache-control': 'no-store' });
+  headers.append('set-cookie', 'courius_in=1; Max-Age=10; Path=' + base + '; HttpOnly; SameSite=Lax');
+  if (again) headers.set('clear-site-data', '"cache"');
+  return new Response(null, { status: 302, headers: headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const base = env.BASE;              // /courius
-    if (url.pathname === base) return Response.redirect(url.origin + base + '/' + url.search, 308);
+    if (url.pathname === base) return enter(request, base, url.search);
     if (!url.pathname.startsWith(base + '/')) return new Response('Not found', { status: 404 });
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
 

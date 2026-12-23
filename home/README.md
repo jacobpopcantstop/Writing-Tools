@@ -27,6 +27,9 @@ To undo it, delete the Workers `courius-home` and `courius-mailbox` in the Cloud
 
 ## Good to know
 
+- Use `/courius/`, with the slash, in links. Cloudflare matches the path without it only when nothing follows, so the main site itself has to send `/courius?...` (Facebook and others add such things) on to `/courius/?...`.
+- The routes are exact on purpose. The main site has pages such as `/courius-gallery/`, which `/courius*` would catch.
+- The main site used to redirect `/courius/` to `/courius` for good. Browsers that remember this would go round in circles; `enter()` in `worker.js` stops that.
 - Browsers keep saved work apart for each address. `courius-move.js` hands it from the old one to the new one, from window to window, and never replaces a script that is already there.
 - Cloudflare's free plan allows 100,000 requests a day for all Workers together. Opening Courius takes about 50.
 - Pages of dadskeleton.com share browser storage with Courius, as they are one address. Only put scripts you trust on that site.
