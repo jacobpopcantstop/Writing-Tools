@@ -117,6 +117,13 @@
     <button type="button" class="btn" data-act="scripts">Manage scripts</button>
   </div>
 
+  <div id="move-alert" class="alert calm" role="status" hidden>
+    <span></span>
+    <button type="button" class="btn" data-act="move">Bring my scripts along</button>
+    <button type="button" class="btn" data-act="move-go"></button>
+    <button type="button" class="btn" data-act="move-later">Later</button>
+  </div>
+
   <div id="copy-alert" class="alert calm" role="status" hidden>
     <span></span>
     <button type="button" class="btn" data-act="keep-copy">Download a copy</button>
@@ -281,6 +288,7 @@
 <script src="courius-live.js"></script>
 <script src="courius-check.js"></script>
 <script src="shared-command-palette.js"></script>
-<script>boot();</script>
+<script src="courius-move.js"></script>
+<script>WTMove.start();</script>
 </body>
 </html>

@@ -9,6 +9,102 @@ let world;
 before(async () => { world = await start(); });
 after(async () => { if (world) await world.stop(); });
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+// Waits for the thing itself, however slow the computer is.
+async function until(check, ms = 15000) {
+  const end = Date.now() + ms;
+  while (!check() && Date.now() < end) await wait(20);
+}
+
+// ----- dadskeleton.com/courius -----
+
+test('home: Courius is the front page, and only /courius is served', async () => {
+  const get = (at, o) => fetch(world.site + at, Object.assign({ redirect: 'manual' }, o));
+  const bare = await get('/courius?x=1');
+  assert.equal(bare.status, 308);
+  assert.equal(new URL(bare.headers.get('location')).pathname, '/courius/');
+  const front = await get('/courius/', { headers: { cookie: 'main=site' } });
+  assert.equal(front.status, 200);
+  assert.match(await front.text(), /<title>Courius/);
+  assert.equal(world.seen.at(-1).url, '/Writing-Tools/Courius.html');
+  assert.equal(world.seen.at(-1).headers.cookie, undefined);
+  assert.match(await (await get('/courius/index.html')).text(), /backup-vault/);
+  const script = await get('/courius/courius-app.js');
+  assert.match(script.headers.get('content-type'), /javascript/);
+  assert.equal(script.headers.get('cache-control'), 'no-cache');
+  assert.equal((await get('/courius/nothing.js')).status, 404);
+  assert.equal((await get('/courius/', { method: 'POST' })).status, 405);
+  assert.equal(await (await get('/coriander')).text(), 'the main site');
+  assert.notEqual((await get('/courius/%2e%2e/secret')).status, 200);
+});
+
+test('home: the other tools, invite links and working offline', async () => {
+  const maya = await world.person('Maya');
+  assert.match(await maya.share(), /\/courius\/#live\//);
+  await maya.page.goto(world.home + '/#ideas/synax');
+  await maya.page.waitForFunction(() => { const f = document.querySelector('iframe'); return f && f.contentDocument && /Synax/.test(f.contentDocument.title); });
+  await maya.page.evaluate(() => navigator.serviceWorker.ready);
+  await maya.page.goto(world.home + '/');
+  await maya.page.waitForFunction(() => navigator.serviceWorker.controller);
+  await maya.context.setOffline(true);
+  await maya.page.reload();
+  await maya.page.waitForFunction(() => typeof getFlatBlocks === 'function' && getFlatBlocks().length > 3);
+  await maya.context.close();
+});
+
+test('home: everything comes along from the old address, and nothing is overwritten', async () => {
+  const jo = await world.person('Jo');
+  const link = await jo.share();
+  await jo.type(1, ' Jo wrote this.');
+  await jo.stored();
+  await jo.leave();
+  const maya = await world.person('Maya', { old: true, direct: false });
+  await maya.join(link);
+  await maya.has('Jo wrote this.');
+  await maya.type(2, ' And Maya this.');
+  await maya.page.evaluate(async () => {
+    const add = (name, text) => { const id = newDocId(); saveDocs(getDocs().concat({ id: id, name: name, updatedAt: Date.now() })); setDocContent(id, '<div class="action">' + text + '</div>'); return id; };
+    add('Second', 'A parked script.');
+    await Drafts.save({ docId: getActiveDocId(), name: 'Draft one', html: '<div class="action">Old.</div>' });
+    localStorage.setItem('writingtools_test_notes', 'from the old address');
+  });
+  const state = (p) => p.evaluate(async () => ({ docs: getDocs().map((d) => d.name).sort(), open: getFlatBlocks().map(getPureText).join('|'), drafts: (await Drafts.all()).length, notes: localStorage.getItem('writingtools_test_notes'), writer: localStorage.getItem('writingtools_courius_live_me_v1'), parked: getDocs().filter((d) => d.id !== getActiveDocId()).map((d) => getDocContent(d.id)).join() }));
+  const move = async () => {
+    const opened = maya.context.waitForEvent('page');
+    await maya.page.evaluate(() => { document.getElementById('move-alert').hidden = false; document.querySelector('[data-act="move"]').hidden = false; });
+    await maya.page.click('#move-alert [data-act="move"]');
+    const p = await opened;
+    p.on('pageerror', (e) => world.errors.push('new address: ' + (e.stack || e.message)));
+    await p.click('#sheet [type="submit"], dialog [type="submit"]');
+    await p.waitForFunction(() => !location.hash && typeof getFlatBlocks === 'function' && getFlatBlocks().length > 0 && localStorage.getItem('writingtools_courius_came_v1'));
+    await p.waitForFunction(() => !document.querySelector('dialog[open]') && typeof Live !== 'undefined' && Live.status !== 'loading');
+    return p;
+  };
+  assert.match(await maya.page.textContent('#move-alert'), /has moved to localhost/);
+  const old = await state(maya.page);
+  const fresh = await move();
+  await fresh.waitForFunction(() => Live.session && !Live.waiting);
+  const now = await state(fresh);
+  assert.ok(fresh.url().startsWith(world.home + '/'));
+  assert.deepEqual([now.docs, now.open, now.drafts, now.notes, now.parked], [old.docs, old.open, old.drafts, old.notes, old.parked]);
+  assert.match(now.open.toLowerCase(), /and maya this/);
+  assert.notEqual(now.writer, old.writer);
+  await maya.page.waitForFunction(() => /are now at/.test(document.getElementById('move-alert').textContent));
+  // Written at the new address since, then moved a second time: stays.
+  await fresh.evaluate(() => { const d = getDocs().find((x) => x.name === 'Second'); setDocContent(d.id, '<div class="action">Newer here.</div>'); localStorage.setItem('writingtools_test_notes', 'newer here'); });
+  await fresh.close();
+  await maya.page.evaluate(() => { const id = newDocId(); saveDocs(getDocs().concat({ id: id, name: 'Third', updatedAt: Date.now() })); setDocContent(id, '<div class="action">Late.</div>'); });
+  const again = await move();
+  const after = await state(again);
+  assert.deepEqual(after.docs, now.docs.concat('Third').sort());
+  assert.match(after.parked, /Newer here/);
+  assert.match(after.parked, /Late/);
+  assert.equal(after.notes, 'newer here');
+  // The shared script goes on at the new address.
+  await jo.open();
+  await jo.has('And Maya this.');
+  await maya.context.close();
+  await jo.context.close();
+});
 
 // ----- The mailbox by itself -----
 
@@ -39,7 +135,7 @@ test('mailbox: keeps what is to be kept, passes on the rest, and packs', async (
   a.ws.send(live('typing'));
   a.ws.send(keep(1, 'one'));
   a.ws.send(keep(2, 'two'));
-  await wait(300);
+  await until(() => said(b).length >= 3 && a.notes.filter((n) => n.t === 'ack').length >= 2);
   assert.deepEqual(said(b), ['typing', 'one', 'two']);
   assert.deepEqual(said(a), []);
   const { epoch } = a.last('ack');
@@ -47,8 +143,9 @@ test('mailbox: keeps what is to be kept, passes on the rest, and packs', async (
   assert.deepEqual(said(await visit({ box, after: 1, epoch })), ['two']);
   assert.deepEqual(said(await visit({ box, after: 2, epoch: 'another' })), ['one', 'two']);
   b.ws.send(pack(2, 'both'));
+  await until(() => b.last('packed'));
   a.ws.send(keep(3, 'three'));
-  await wait(300);
+  await until(() => a.notes.filter((n) => n.t === 'ack').length >= 3);
   assert.deepEqual(said(await visit({ box })), ['both', 'three']);
   assert.deepEqual(said(await visit()), []);
 });
@@ -58,7 +155,7 @@ test('mailbox: refuses other sites, floods and crowds', async () => {
   assert.equal((await visit({ box: 'short' })).closed, 404);
   const loud = await visit();
   for (let i = 0; i < 400; i += 1) loud.ws.send(live('x'));
-  await wait(500);
+  await until(() => loud.closed !== null);
   assert.equal(loud.closed, 1008);
   const box = crypto.randomBytes(32).toString('base64url');
   const crowd = await Promise.all(Array.from({ length: 30 }, () => visit({ box })));
@@ -140,7 +237,8 @@ test('nobody loses a letter when connections and pages come and go', async () =>
   // And someone new, alone, finds all of it in the mailbox.
   const dee = await world.person('Dee', { direct: false });
   await dee.join(link);
-  await wait(1000);
+  const end2 = Date.now() + 15000;
+  while (await dee.lines() !== text && Date.now() < end2) await wait(100);
   assert.equal(await dee.lines(), text);
   await dee.context.close();
 });

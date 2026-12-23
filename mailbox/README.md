@@ -17,7 +17,9 @@ cd mailbox
 npx wrangler deploy
 ```
 
-The first time, this opens a browser to sign in, and may ask you to choose a `workers.dev` name. It ends by printing an address such as `https://courius-mailbox.your-name.workers.dev`. Put that address between the quotes of `COURIUS_MAILBOX` at the top of `../courius-mailbox.js`, raise the cache name in `../sw.js`, and publish the site.
+The first time, this opens a browser to sign in. The mailbox then answers at `https://dadskeleton.com/courius/mailbox`, the address in `wrangler.jsonc`. Put it between the quotes of `COURIUS_MAILBOX` at the top of `../courius-mailbox.js`, raise the cache name in `../sw.js`, and publish the site.
+
+Without a domain in Cloudflare, remove `routes`, set `workers_dev` to `true` and `BASE` to an empty text, and use the `workers.dev` address that the command prints.
 
 `ORIGINS` in `wrangler.jsonc` lists the sites whose pages may use the mailbox. Add yours if Courius does not run on the one that is there.
 

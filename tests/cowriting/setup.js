@@ -1,8 +1,9 @@
 'use strict';
-// Everything the co-writing tests need, on this computer only: the site, the
-// mailbox in Cloudflare's own runtime, a relay that introduces browsers, and
-// people with a browser each.
+// Everything the co-writing tests need, on this computer only: the site as
+// published, /courius and its mailbox in Cloudflare's own runtime, a relay that
+// introduces browsers, and people with a browser each.
 const http = require('node:http');
+const net = require('node:net');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -14,31 +15,62 @@ const ROOT = path.join(__dirname, '../..');
 const SITE = Number(process.env.SITE_PORT || 8127);
 const MAILBOX = SITE + 1;
 const RELAY = SITE + 2;
+const HOME = SITE + 3;
 const site = 'http://localhost:' + SITE;
-const mailbox = 'http://localhost:' + MAILBOX;
+const home = site + '/courius';
+// The same server under another name is another address to a browser.
+const oldSite = 'http://127.0.0.1:' + SITE;
+const mailbox = home + '/mailbox';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
+// One address for all of it, like dadskeleton.com: /courius goes to one service,
+// /courius/mailbox to the other, and /Writing-Tools/ stands in for GitHub Pages.
 function startSite() {
+  const seen = [];
+  const service = (url) => (/^\/courius\/mailbox(\/|\?|$)/.test(url) ? MAILBOX : /^\/courius(\/|\?|$)/.test(url) ? HOME : 0);
   const server = http.createServer((req, res) => {
-    const file = path.join(ROOT, path.normalize(decodeURIComponent(new URL(req.url, site).pathname)));
+    const port = service(req.url);
+    if (port) {
+      const on = http.request({ host: '127.0.0.1', port: port, path: req.url, method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+      on.on('error', () => res.writeHead(502).end());
+      req.pipe(on);
+      return;
+    }
+    seen.push({ url: req.url, headers: req.headers });
+    const at = decodeURIComponent(new URL(req.url, site).pathname);
+    if (!at.startsWith('/Writing-Tools/')) { res.writeHead(404).end('the main site'); return; }
+    const file = path.join(ROOT, path.normalize(at.slice(14)));
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
   });
-  return new Promise((done) => server.listen(SITE, () => done(server)));
+  server.on('upgrade', (req, socket, head) => {
+    const port = service(req.url);
+    if (!port) { socket.destroy(); return; }
+    const to = net.connect(port, '127.0.0.1', () => {
+      const lines = [];
+      for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(req.rawHeaders[i] + ': ' + req.rawHeaders[i + 1]);
+      to.write(req.method + ' ' + req.url + ' HTTP/1.1\r\n' + lines.join('\r\n') + '\r\n\r\n');
+      to.write(head);
+      socket.pipe(to).pipe(socket);
+    });
+    const end = () => { to.destroy(); socket.destroy(); };
+    [to, socket].forEach((s) => { s.on('error', end); s.on('close', end); });
+  });
+  return new Promise((done) => server.listen(SITE, () => done({ seen: seen, close: () => { server.close(); server.closeAllConnections(); } })));
 }
 
-async function startMailbox() {
-  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'courius-mailbox-'));
-  const child = spawn(path.join(__dirname, 'node_modules/.bin/wrangler'), ['dev', '--config', path.join(ROOT, 'mailbox/wrangler.jsonc'), '--port', String(MAILBOX), '--inspector-port', String(MAILBOX + 1000), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ORIGINS:' + site], { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: Object.assign({}, process.env, { CI: '1', WRANGLER_SEND_METRICS: 'false' }) });
+async function startWorker(folder, port, vars, ready) {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'courius-' + folder + '-'));
+  const child = spawn(path.join(__dirname, 'node_modules/.bin/wrangler'), ['dev', '--config', path.join(ROOT, folder, 'wrangler.jsonc'), '--port', String(port), '--inspector-port', String(port + 1000), '--ip', '127.0.0.1', '--local-upstream', 'localhost:' + SITE, '--upstream-protocol', 'http', '--persist-to', state].concat(vars.flatMap((v) => ['--var', v])), { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: Object.assign({}, process.env, { CI: '1', WRANGLER_SEND_METRICS: 'false' }) });
   let said = '';
   child.stdout.on('data', (d) => { said += d; });
   child.stderr.on('data', (d) => { said += d; });
   for (let i = 0; i < 120; i += 1) {
-    if (await fetch(mailbox).then((r) => r.ok, () => false)) return { stop: () => { try { process.kill(-child.pid); } catch (_) {} fs.rmSync(state, { recursive: true, force: true }); } };
+    if (await fetch(ready).then((r) => r.ok, () => false)) return { stop: () => { try { process.kill(-child.pid); } catch (_) {} fs.rmSync(state, { recursive: true, force: true }); } };
     await new Promise((done) => setTimeout(done, 500));
   }
-  throw new Error('The mailbox did not start:\n' + said);
+  throw new Error('The ' + folder + ' service did not start:\n' + said);
 }
 
 // A tiny Nostr relay: stores nothing, passes on what others asked for.
@@ -64,7 +96,7 @@ function startRelay() {
 async function start() {
   const web = await startSite();
   const relay = startRelay();
-  const box = await startMailbox();
+  const [box, front] = await Promise.all([startWorker('mailbox', MAILBOX, ['ORIGINS:' + site + ' ' + oldSite], mailbox), startWorker('home', HOME, ['SOURCE:' + site + '/Writing-Tools/'], home + '/')]);
   const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   const errors = [];
 
@@ -73,22 +105,22 @@ async function start() {
     const context = await browser.newContext({ viewport: { width: 1100, height: 760 } });
     context.setDefaultTimeout(10000);
     await context.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && /^http/.test(url.protocol), (r) => r.abort());
-    await context.addInitScript(([who, relayUrl, boxUrl, direct]) => {
+    await context.addInitScript(([who, relayUrl, boxUrl, direct, homeUrl, oldUrl]) => {
       if (location.protocol !== 'http:') return;
       if (!direct) { window.RTCPeerConnection = undefined; window.webkitRTCPeerConnection = undefined; }
       const key = 'writingtools_courius_prefs_v1';
-      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ coName: who, liveRelays: [relayUrl], liveMailbox: boxUrl }));
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ coName: who, liveRelays: [relayUrl], liveMailbox: boxUrl, home: homeUrl, oldHomes: [oldUrl] }));
       const Socket = window.WebSocket;
       window.boxSockets = [];
       window.WebSocket = class extends Socket { constructor(...a) { super(...a); if (/\/box\//.test(a[0])) window.boxSockets.push(this); } };
-    }, [name, 'ws://localhost:' + RELAY, o.mailbox === false ? '' : mailbox, o.direct !== false]);
+    }, [name, 'ws://localhost:' + RELAY, o.mailbox === false ? '' : mailbox, o.direct !== false, home + '/', oldSite]);
     const me = { name, context, page: null };
     me.open = async () => {
       if (!me.page) {
         me.page = await context.newPage();
         me.page.on('pageerror', (e) => errors.push(name + ': ' + (e.stack || e.message)));
       }
-      await me.page.goto(site + '/Courius.html');
+      await me.page.goto(o.old ? oldSite + '/Writing-Tools/Courius.html' : home + '/');
       await me.page.waitForFunction(() => typeof Live !== 'undefined' && getFlatBlocks().length && Live.status !== 'loading');
     };
     me.leave = async () => { await me.page.close(); me.page = null; };
@@ -119,6 +151,6 @@ async function start() {
       await new Promise((done) => setTimeout(done, 150));
     }
   }
-  return { person, alike, errors, site, mailbox, stop: async () => { await browser.close(); relay.stop(); box.stop(); web.close(); } };
+  return { person, alike, errors, site, home, mailbox, seen: web.seen, stop: async () => { await browser.close(); relay.stop(); box.stop(); front.stop(); web.close(); } };
 }
 module.exports = { start };

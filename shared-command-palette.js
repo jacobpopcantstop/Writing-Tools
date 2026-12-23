@@ -12,7 +12,7 @@
     if (!path) return;
     var own = toolActions();
     if (own && typeof own.openTool === 'function') { own.openTool(path); return; }
-    if (String(path).indexOf('index.html#') === 0 && /(?:^|\/)(?:index\.html)?$/.test(location.pathname || '')) {
+    if (String(path).indexOf('index.html#') === 0 && document.getElementById('backup-vault')) { // this is the home page
       var hash = String(path).slice(String(path).indexOf('#'));
       location.hash = hash;
       window.dispatchEvent(new HashChangeEvent('hashchange'));

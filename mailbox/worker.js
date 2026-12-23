@@ -204,8 +204,10 @@ const ABOUT = 'Courius mailbox\n\nHolds scrambled changes to shared scripts unti
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/') return new Response(ABOUT, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
-    const box = url.pathname.match(/^\/box\/([A-Za-z0-9_-]{43})$/);
+    // It may live under a path, such as dadskeleton.com/courius/mailbox.
+    const base = String(env.BASE || '');
+    if (url.pathname === base || url.pathname === base + '/') return new Response(ABOUT, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    const box = url.pathname.startsWith(base + '/') && url.pathname.slice(base.length).match(/^\/box\/([A-Za-z0-9_-]{43})$/);
     if (!box) return new Response('Not found', { status: 404 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     const allowed = String(env.ORIGINS || '').split(/[\s,]+/).filter(Boolean);

@@ -27,6 +27,7 @@ const WT_CORE_ASSETS = [
   './courius-mailbox.js',
   './courius-history.js',
   './courius-check.js',
+  './courius-move.js',
   './courius-live.js',
   './vendor/yjs/yjs.min.js',
   './vendor/trystero/trystero.min.js',

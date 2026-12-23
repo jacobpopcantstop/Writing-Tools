@@ -126,6 +126,8 @@ GitHub runs all three after every push (`.github/workflows/tests.yml`). The tool
 - `courius-transport.js`: two of the ways it travels: browser to browser with `vendor/trystero` (Trystero, MIT), or as files in a synced folder
 - `courius-mailbox.js`: the third way, through the mailbox, and the scrambling. The mailbox's address is at the top of this file
 - `mailbox/`: the mailbox itself, a Cloudflare Worker
+- `home/`: shows the suite at `dadskeleton.com/courius`, another Worker. See [home/README.md](home/README.md)
+- `courius-move.js`: brings saved work from the old address to the new one. The new address is at the top of this file
 - `courius-live.js`: sharing, joining, other people's carets, and saving shared scripts
 - `courius-history.js`: who changed what, and what changed while you were away
 - `courius-check.js`: the connection check and its report

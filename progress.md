@@ -156,3 +156,12 @@ Prompt: make the collaboration more robust, reliable and legit; set up the mailb
 - **Tests on GitHub**: unit tests, the smoke suite and `tests/cowriting` (real browsers, Cloudflare's local runtime, exact letter counts).
 
 **Not tested:** the mailbox on Cloudflare itself, two real networks, real Safari and phones, Firefox. Next in line: approving people as they join, view-only links, removing one person, comments with names and replies, suggested changes.
+
+## A home at dadskeleton.com/courius (December 2026)
+
+Prompt: set up dadskeleton.com/courius as the home for Courius.
+
+- `home/worker.js` shows the GitHub Pages site under `/courius`; the rest of the domain is untouched. The domain is on Cloudflare with the proxy on, and its main site is made with ChatGPT. The mailbox moved from `workers.dev` to `/courius/mailbox`.
+- `courius-move.js` hands saved work (scripts, drafts, notes, shared scripts) from the old address to the new one, once the person agrees. It never replaces a script that is already there. Links to files on disk and the change history do not come along.
+- **Both are off until `COURIUS_HOME` and `COURIUS_MAILBOX` are filled in**, after the two Workers are deployed.
+- The co-writing tests now run everything at `/courius/`, through both Workers.

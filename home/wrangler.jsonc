@@ -1,0 +1,14 @@
+{
+  // Shows the suite at dadskeleton.com/courius. Deploy with: npx wrangler deploy
+  "name": "courius-home",
+  "main": "worker.js",
+  "compatibility_date": "2026-03-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Only these two. The rest of dadskeleton.com stays with its own host.
+  "routes": [
+    { "pattern": "dadskeleton.com/courius", "zone_name": "dadskeleton.com" },
+    { "pattern": "dadskeleton.com/courius/*", "zone_name": "dadskeleton.com" }
+  ],
+  "vars": { "BASE": "/courius", "SOURCE": "https://jacobpopcantstop.github.io/Writing-Tools/" }
+}
