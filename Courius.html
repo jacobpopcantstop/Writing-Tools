@@ -130,6 +130,12 @@
     <button type="button" class="btn" data-act="live-here" hidden>Write here</button>
   </div>
 
+  <div id="away-alert" class="alert calm" role="status" hidden>
+    <span></span>
+    <button type="button" class="btn" data-act="changes">See what changed</button>
+    <button type="button" class="btn" data-act="away-ok">Dismiss</button>
+  </div>
+
   <div id="toolbar" role="toolbar" aria-label="Script">
     <button type="button" class="icon-btn" data-act="nav" id="nav-toggle" title="Scenes (Alt+S)"><svg class="i" aria-hidden="true"><use href="#i-panel-left"/></svg></button>
     <div class="elements" id="element-bar" role="group" aria-label="Line type">
@@ -270,7 +276,10 @@
 <script src="courius-files.js"></script>
 <script src="courius-sync.js"></script>
 <script src="courius-transport.js"></script>
+<script src="courius-mailbox.js"></script>
+<script src="courius-history.js"></script>
 <script src="courius-live.js"></script>
+<script src="courius-check.js"></script>
 <script src="shared-command-palette.js"></script>
 <script>boot();</script>
 </body>

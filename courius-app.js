@@ -1253,6 +1253,7 @@ function moreMenu() {
     { label: 'New script…', icon: 'plus', run: openScripts },
     { label: 'Open PDF, FDX, Fountain or text…', icon: 'upload', run: openFromComputer },
     { label: 'Write together…', icon: 'users', run: openLive },
+    ...(Live.session && !Live.waiting ? [{ label: 'See who changed what', icon: 'history', run: () => WTChanges.show() }] : []),
     { label: 'Review a co-writer’s version…', icon: 'compare', run: reviewFromFile },
     '-',
     { label: 'Find and replace', icon: 'search', hint: modKey + 'F', run: () => { setWorkspace('write'); openFind(); } },

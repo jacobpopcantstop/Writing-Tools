@@ -481,6 +481,10 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .rows li { display: flex; align-items: center; gap: 4px; padding: 0 6px; border-top: 1px solid var(--line); }
 .rows li.on { box-shadow: inset 3px 0 var(--pink); }
 .rows .row-main span { white-space: nowrap; }
+#check-list .row-main span:not(.sr-only) { white-space: normal; }
+#check-list .mark { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin: 0 4px; border-radius: 50%; background: var(--raise); }
+#check-list [data-state="ok"] .mark { background: var(--add); } #check-list [data-state="bad"] .mark { background: var(--del); } #check-list [data-state="warn"] .mark { background: var(--hit); }
+#check-sum { font-weight: 600; }
 .keys { columns: 2; column-gap: 36px; }
 .keys section { break-inside: avoid; margin-bottom: 18px; }
 .keys h3 { margin-bottom: 5px; font-size: 14px; font-weight: 600; }
@@ -497,6 +501,10 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .change-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .change h3 { font-size: 14px; font-weight: 600; }
 .change .who { flex: none; white-space: nowrap; }
+.change h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
+.changes .part h3 { margin: 4px 0 -4px; font-size: 13px; color: var(--muted); }
+.changes .review-all { margin-top: 0; }
+.diff .remark { color: var(--muted); font: 13px/1.5 Inter, sans-serif; }
 .change[data-who="both"] .who { background: var(--yellow); color: #000; }
 .change .diff { margin: 10px 0; padding: 6px 12px 12px; }
 .diff .mine, .diff .theirs { position: relative; padding-left: 20px; }

@@ -1,0 +1,148 @@
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const WebSocket = require('ws');
+const { start } = require('./setup.js');
+
+let world;
+before(async () => { world = await start(); });
+after(async () => { if (world) await world.stop(); });
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// ----- The mailbox by itself -----
+
+function visit(o = {}) {
+  const to = world.mailbox.replace('http', 'ws') + '/box/' + (o.box || crypto.randomBytes(32).toString('base64url')) + '?after=' + (o.after || 0) + '&epoch=' + (o.epoch || '');
+  return new Promise((done) => {
+    const ws = new WebSocket(to, { origin: o.origin || world.site });
+    const v = { ws, notes: [], data: [], closed: null, last: (t) => v.notes.filter((n) => n.t === t).pop() };
+    ws.on('message', (d, binary) => {
+      if (binary) { v.data.push(d); return; }
+      v.notes.push(JSON.parse(d));
+      if (v.last('ready')) done(v);
+    });
+    ws.on('close', (code) => { v.closed = code; done(v); });
+    ws.on('unexpected-response', (_, r) => { v.closed = r.statusCode; done(v); });
+    ws.on('error', () => {});
+  });
+}
+const live = (text) => Buffer.concat([Buffer.from([1]), Buffer.from(text)]);
+const keep = (n, text) => { const head = Buffer.alloc(5); head[0] = 2; head.writeUInt32BE(n, 1); return Buffer.concat([head, Buffer.from(text)]); };
+const pack = (upto, text) => { const head = Buffer.alloc(9); head[0] = 3; head.writeDoubleBE(upto, 1); return Buffer.concat([head, Buffer.from(text)]); };
+const said = (v) => v.data.map((d) => d.subarray(d[0] === 2 ? 13 : 5).toString());
+
+test('mailbox: keeps what is to be kept, passes on the rest, and packs', async () => {
+  const box = crypto.randomBytes(32).toString('base64url');
+  const a = await visit({ box });
+  const b = await visit({ box });
+  a.ws.send(live('typing'));
+  a.ws.send(keep(1, 'one'));
+  a.ws.send(keep(2, 'two'));
+  await wait(300);
+  assert.deepEqual(said(b), ['typing', 'one', 'two']);
+  assert.deepEqual(said(a), []);
+  const { epoch } = a.last('ack');
+  assert.deepEqual(said(await visit({ box })), ['one', 'two']);
+  assert.deepEqual(said(await visit({ box, after: 1, epoch })), ['two']);
+  assert.deepEqual(said(await visit({ box, after: 2, epoch: 'another' })), ['one', 'two']);
+  b.ws.send(pack(2, 'both'));
+  a.ws.send(keep(3, 'three'));
+  await wait(300);
+  assert.deepEqual(said(await visit({ box })), ['both', 'three']);
+  assert.deepEqual(said(await visit()), []);
+});
+
+test('mailbox: refuses other sites, floods and crowds', async () => {
+  assert.equal((await visit({ origin: 'https://example.com' })).closed, 403);
+  assert.equal((await visit({ box: 'short' })).closed, 404);
+  const loud = await visit();
+  for (let i = 0; i < 400; i += 1) loud.ws.send(live('x'));
+  await wait(500);
+  assert.equal(loud.closed, 1008);
+  const box = crypto.randomBytes(32).toString('base64url');
+  const crowd = await Promise.all(Array.from({ length: 30 }, () => visit({ box })));
+  assert.equal(crowd.filter((v) => v.closed === null).length, 24);
+  crowd.forEach((v) => v.ws.close());
+});
+
+// ----- People -----
+
+test('two people who are never there at the same time', async () => {
+  const maya = await world.person('Maya', { direct: false });
+  const link = await maya.share();
+  await maya.type(1, ' Written alone.');
+  await maya.stored();
+  await maya.leave();
+  const jo = await world.person('Jo', { direct: false });
+  await jo.join(link);
+  await jo.has('Written alone.');
+  await jo.type(2, ' Jo was here.');
+  await jo.leave();
+  await maya.open();
+  await maya.has('Jo was here.');
+  await maya.page.evaluate(() => { WTChanges.collect(); WTChanges.show(); });
+  assert.match(await maya.page.textContent('#changes'), /Jo was here/);
+  await maya.context.close();
+  await jo.context.close();
+});
+
+test('direct, through the mailbox, and both at once', async () => {
+  const maya = await world.person('Maya');
+  const link = await maya.share();
+  const jo = await world.person('Jo');
+  const lee = await world.person('Lee', { direct: false });
+  await jo.join(link);
+  await lee.join(link);
+  await Promise.all([maya, jo, lee].map((p) => p.meets(2)));
+  await Promise.all([maya.type(1, ' From Maya.', 25), jo.type(3, ' From Jo.', 25), lee.type(5, ' From Lee.', 25)]);
+  const text = (await world.alike(maya, jo, lee)).toLowerCase();
+  ['from maya.', 'from jo.', 'from lee.'].forEach((t) => assert.ok(text.includes(t), t));
+  await Promise.all([maya, jo, lee].map((p) => p.context.close()));
+});
+
+test('works without any mailbox, as long as people meet', async () => {
+  const maya = await world.person('Maya', { mailbox: false });
+  const link = await maya.share();
+  const jo = await world.person('Jo', { mailbox: false });
+  await jo.join(link);
+  await maya.type(1, ' Straight to Jo.');
+  await jo.has('Straight to Jo.');
+  await world.alike(maya, jo);
+  await maya.context.close();
+  await jo.context.close();
+});
+
+test('nobody loses a letter when connections and pages come and go', async () => {
+  const people = [await world.person('Maya'), await world.person('Jo'), await world.person('Lee', { direct: false })];
+  const link = await people[0].share();
+  await people[0].stored();
+  await people[1].join(link);
+  await people[2].join(link);
+  const letters = (t) => (t.match(/z/gi) || []).length;
+  const digits = (t) => t.replace(/\D/g, '').length;
+  const base = await people[0].lines();
+  const words = [];
+  const end = Date.now() + 20000;
+  const pick = (n) => Math.floor(Math.random() * n);
+  await Promise.all(people.map(async (p) => {
+    while (Date.now() < end) {
+      const what = pick(20);
+      if (what < 15) { const word = 'w' + words.length + 'z'; words.push(word); await p.type(pick(1000), ' ' + word); } else if (what < 16) { await p.context.setOffline(true); await wait(pick(2000)); await p.context.setOffline(false); } else if (what < 17) await p.page.evaluate(() => window.boxSockets.forEach((s) => s.close()));
+      else if (what < 18) { await p.leave(); await wait(pick(1200)); await p.open(); } else await wait(pick(800));
+    }
+  }));
+  const text = await world.alike(...people);
+  assert.equal(letters(text) - letters(base), words.length);
+  assert.equal(digits(text) - digits(base), words.reduce((n, w) => n + w.length - 2, 0));
+  await Promise.all(people.map((p) => p.stored()));
+  await Promise.all(people.map((p) => p.context.close()));
+  // And someone new, alone, finds all of it in the mailbox.
+  const dee = await world.person('Dee', { direct: false });
+  await dee.join(link);
+  await wait(1000);
+  assert.equal(await dee.lines(), text);
+  await dee.context.close();
+});
+
+test('no page reported an error', () => { assert.deepEqual(world.errors, []); });

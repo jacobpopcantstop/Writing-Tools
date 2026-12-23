@@ -1,0 +1,11 @@
+{
+  // The mailbox for shared Courius scripts. Deploy with: npx wrangler deploy
+  "name": "courius-mailbox",
+  "main": "worker.js",
+  "compatibility_date": "2026-03-01",
+  "workers_dev": true,
+  // Pages that may use it, separated by spaces.
+  "vars": { "ORIGINS": "https://jacobpopcantstop.github.io" },
+  "durable_objects": { "bindings": [{ "name": "BOX", "class_name": "Box" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Box"] }]
+}

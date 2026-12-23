@@ -157,7 +157,7 @@
   // Changes the shared list so that the lines on show read `next`, touching as
   // few entries as it can: lines nobody moved keep their place next to other
   // people's edits. `shown(id)` says which entries count; deleted lines stay
-  // where they were, out of sight.
+  // where they were, out of sight. Returns the lines that were moved.
   function writeOrder(yarray, next, shown) {
     const now = yarray.toArray();
     const goal = new Map(next.map((id, i) => [id, i]));
@@ -191,6 +191,7 @@
       yarray.insert(from ? at.get(next[from - 1]) + 1 : 0, next.slice(from, end));
       end = from;
     }
+    return next.filter((id) => seen.has(id) && !at.has(id));
   }
 
   // ----- Working out which line is which -----
@@ -298,6 +299,7 @@
    * Y       the Yjs library
    * o.types, o.attrs     what a line may be and carry; the rest is ignored
    * o.settings, o.title  names of the settings and title page fields to share
+   * o.me     gives this writer's id, to sign the lines they change
    */
   function open(Y, o) {
     const doc = new Y.Doc({ gc: true });
@@ -307,13 +309,31 @@
     const settings = doc.getMap('settings');
     const beats = doc.getArray('beats');
     const meta = doc.getMap('meta');
+    const people = doc.getMap('people');
     const cache = new Map();
     const gone = new Map();
     const types = new Set(o.types);
     const attrs = new Set(o.attrs);
     const listeners = [];
     const senders = [];
+    // Lines that changed, whoever did it, until someone asks.
+    let touched = new Set();
     let ids = null;
+
+    // A line carries who changed it last, and in which minute. While the same
+    // person goes on writing in it, that is refreshed only now and then.
+    const minute = () => Math.floor(Date.now() / 60000);
+    function sign(m) {
+      const id = o.me && o.me();
+      if (!id) return;
+      const was = signature(m);
+      if (!was || was.id !== id || Math.abs(minute() - was.at / 60000) >= 5) m.set('w', id + '.' + minute().toString(36));
+    }
+    function signature(m) {
+      const w = m instanceof Y.Map ? m.get('w') : null;
+      const parts = typeof w === 'string' && w.match(/^([\w-]{8,24})\.([0-9a-z]{1,8})$/);
+      return parts ? { id: parts[1], at: parseInt(parts[2], 36) * 60000 } : null;
+    }
 
     // Deleting a line marks it with a print of the words it had. If someone was
     // writing in it at that moment, the words no longer match the print, and
@@ -354,7 +374,7 @@
       return out;
     }
 
-    function writeLine(id, l) {
+    function writeLine(id, l, signed) {
       let m = lines.get(id);
       if (!(m instanceof Y.Map)) {
         m = new Y.Map();
@@ -365,9 +385,11 @@
         Object.keys(l.attrs).forEach((k) => m.set(k, l.attrs[k]));
         lines.set(id, m);
         writeRuns(text, l.runs, []);
+        if (signed) sign(m);
         return;
       }
       const was = read(id);
+      if (signed) sign(m);
       if (m.has('g')) m.delete('g');
       if (was.type !== l.type) m.set('t', l.type);
       if (was.dual !== l.dual) { if (l.dual) m.set('d', l.dual); else m.delete('d'); }
@@ -394,7 +416,7 @@
     // Takes lines off the page. Words that moved up into the line above (a
     // Backspace at the start of a line) are really there now, so only what
     // someone else adds meanwhile may bring that line back.
-    function remove(cur, out, before) {
+    function remove(cur, out, before, signed) {
       const stays = new Set(out);
       let above = '';
       cur.forEach((id, i) => {
@@ -410,6 +432,7 @@
           if (was !== undefined && was !== now && tail && was.startsWith(now.slice(0, now.length - tail).trimEnd())) { text.delete(0, text.length); cache.delete(id); }
         }
         m.set('g', today().toString(36) + '.' + wordsOf(id));
+        if (signed) sign(m);
         gone.set(id, true);
       });
     }
@@ -455,7 +478,9 @@
             }
             cache.delete(id);
             gone.delete(id);
-            if (!others(lines.get(id))) lines.get(id).set('g', today().toString(36) + '.' + wordsOf(id));
+            if (others(lines.get(id))) return;
+            lines.get(id).set('g', today().toString(36) + '.' + wordsOf(id));
+            sign(lines.get(id));
           });
         }
         undoer[which + 'ing'] = true;
@@ -493,7 +518,7 @@
           const cur = list();
           out = adopt(cur, read, tidy);
           keepPairs(cur, out, tidy);
-          const touched = [];
+          const written = [];
           const before = new Map();
           tidy.forEach((l, i) => {
             const id = out[i];
@@ -503,21 +528,22 @@
               if (same(was, l)) return;
               before.set(id, plain(was.runs));
             }
-            writeLine(id, l);
-            touched.push(id);
+            writeLine(id, l, !h.seed);
+            written.push(id);
           });
-          touched.forEach((id) => { cache.delete(id); gone.delete(id); });
+          written.forEach((id) => { cache.delete(id); gone.delete(id); });
           if (cur.length !== out.length || cur.some((id, i) => id !== out[i])) {
-            remove(cur, out, before);
+            remove(cur, out, before, !h.seed);
             const left = cur.filter((id) => !gone.get(id));
-            if (left.length !== out.length || left.some((id, i) => id !== out[i])) writeOrder(order, out, shown);
+            // A scene that moved is signed on its heading.
+            if (left.length !== out.length || left.some((id, i) => id !== out[i])) writeOrder(order, out, shown).forEach((id) => { if (!h.seed && read(id).type === 'scene-heading') sign(lines.get(id)); });
             ids = null;
           }
         }
         if (now.title) writeMap(title, now.title, o.title);
         if (now.settings) writeMap(settings, now.settings, o.settings);
         if (now.beats) writeBeats(now.beats);
-        if (now.meta) writeMap(meta, now.meta, ['name', 'auto']);
+        if (now.meta) writeMap(meta, now.meta, ['name', 'auto', 'box']);
       }, h.seed ? SEED : LOCAL);
       return out;
     }
@@ -572,11 +598,12 @@
       events.forEach((e) => {
         if (e.target === lines) {
           ids = null;
-          e.keysChanged.forEach((id) => { cache.delete(id); gone.delete(id); if (!mine(tx)) { note().lines.add(id); note().order = true; } });
+          e.keysChanged.forEach((id) => { cache.delete(id); gone.delete(id); touched.add(id); if (!mine(tx)) { note().lines.add(id); note().order = true; } });
           return;
         }
         const id = e.path[0];
         cache.delete(id);
+        touched.add(id);
         const m = lines.get(id);
         const mayMove = (m instanceof Y.Map && m.has('g')) || (e.keysChanged && e.keysChanged.has('g'));
         if (mayMove) { gone.delete(id); ids = null; }
@@ -622,6 +649,21 @@
       settings: () => { const out = {}; o.settings.forEach((k) => { if (settings.has(k)) out[k] = settings.get(k); }); return out; },
       beats: () => beats.toArray().filter((b) => typeof b === 'string'),
       name: () => ({ name: String(meta.get('name') || ''), auto: meta.get('auto') !== false }),
+      box: () => meta.get('box'),
+      touched: () => { const out = Array.from(touched); touched = new Set(); return out; },
+      signed: (id) => signature(lines.get(id)),
+      isShown: (id) => shown(id),
+      // Where every line is or was, deleted ones too.
+      places: () => new Map(order.toArray().map((id, i) => [id, i]).reverse()),
+      // The nearest line still on the page above where a deleted one was.
+      above: (id) => {
+        const all = order.toArray();
+        for (let i = all.indexOf(id) - 1; i >= 0; i -= 1) if (shown(all[i])) return all[i];
+        return '';
+      },
+      // Names of everyone who ever wrote here, also when they are away.
+      people: () => { const out = new Map(); people.forEach((v, k) => { if (typeof v === 'string' && /^[\w-]{8,24}$/.test(k)) out.set(k, v.slice(0, 40)); }); return out; },
+      join: (id, name) => { if (people.get(id) !== name) doc.transact(() => people.set(id, name), SEED); },
       state: () => Y.encodeStateAsUpdate(doc),
       vector: () => Y.encodeStateVector(doc),
       diff: (vector) => Y.encodeStateAsUpdate(doc, vector),
