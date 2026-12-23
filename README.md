@@ -1,5 +1,7 @@
 # Writing Tools
 
+**[Open Courius](https://dadskeleton.com/courius/)** · [All the tools](https://dadskeleton.com/courius/index.html)
+
 Courius, a screenplay editor that runs in the browser, with a set of idea tools built into it. Everything is static files and local storage: no account, no server, no build step, and it works offline once opened.
 
 ## Courius
@@ -25,7 +27,7 @@ Courius, a screenplay editor that runs in the browser, with a set of idea tools 
 **Writing together.** The people button in the top bar shares a script live, for free, without an account. There are three ways, and a script can use them all:
 
 - **Live link.** Send the invite link. The browsers connect to each other directly and everyone sees each line, caret and scene move as it happens. Public relays make the introduction and carry only scrambled connection details, never the script. Both writers need Courius open at the same time. Some office and phone networks block direct connections; the panel says so when that happens.
-- **Mailbox.** A small service in your own Cloudflare account that keeps changes until your co-writers open the script, and carries them live where a direct connection is blocked. Changes are scrambled in the browser with the key from the invite link, so the mailbox holds nothing it can read. It fits Cloudflare's free plan. **It is off until it is set up**: see [mailbox/README.md](mailbox/README.md).
+- **Mailbox.** A small service in your own Cloudflare account that keeps changes until your co-writers open the script, and carries them live where a direct connection is blocked. Changes are scrambled in the browser with the key from the invite link, so the mailbox holds nothing it can read. It fits Cloudflare's free plan. See [mailbox/README.md](mailbox/README.md).
 - **Shared folder** (Chrome and Edge on a computer). Pick a folder that Google Drive, Dropbox, iCloud Drive or OneDrive already keeps in sync and that you share with your co-writer. Each writer's changes travel as a file there, so you can write at different times, and changes arrive as fast as the drive syncs.
 
 Edits merge letter by letter, also after working offline, and undo only takes back your own. A line somebody is writing in stays when someone else deletes it at that moment. If two people split the same line at the same instant, its second half shows up twice; delete one. A shared script is written in one tab at a time: a second tab follows along, and **Write here** moves the pen to it. Anyone with the invite link can edit, so send it only to people you write with. **Stop sharing** makes the link useless for you, and everyone keeps their copy.

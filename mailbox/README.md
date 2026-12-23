@@ -10,6 +10,8 @@ Anyone with the invite link can read and write the box. A box nobody opens for 9
 
 ## Setting it up
 
+It runs at `https://dadskeleton.com/courius/mailbox` since 23 December 2026. To set it up again, or somewhere else:
+
 You need a free Cloudflare account and Node.js.
 
 ```bash

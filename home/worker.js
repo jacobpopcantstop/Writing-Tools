@@ -43,8 +43,10 @@ export default {
     // Cookies of the main site are nobody else's business.
     const headers = new Headers();
     PASS_ON.forEach((name) => { const v = request.headers.get(name); if (v) headers.set(name, v); });
-    let answer;
-    try { answer = await fetch(target, { method: request.method, headers: headers, redirect: 'manual', cache: 'no-store' }); } catch (_) { answer = null; }
+    let answer = null;
+    for (let i = 0; i < 2 && (!answer || answer.status >= 500); i += 1) {
+      try { answer = await fetch(target, { method: request.method, headers: headers, redirect: 'manual', cache: 'no-store' }); } catch (_) { answer = null; }
+    }
     if (!answer || answer.status >= 500) return new Response('Courius cannot be reached right now. Please try again in a few minutes. Your scripts are safe in your browser.', { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
 
     const out = new Headers(answer.headers);

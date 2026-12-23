@@ -12,7 +12,7 @@
 'use strict';
 
 // Where Courius lives now. Empty: it has not moved.
-const COURIUS_HOME = '';
+const COURIUS_HOME = 'https://dadskeleton.com/courius/';
 const COURIUS_OLD = ['https://jacobpopcantstop.github.io'];
 
 const WTMove = (() => {

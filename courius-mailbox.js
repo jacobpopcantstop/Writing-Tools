@@ -27,7 +27,7 @@
  */
 'use strict';
 
-const COURIUS_MAILBOX = '';
+const COURIUS_MAILBOX = 'https://dadskeleton.com/courius/mailbox';
 
 const BoxCipher = (() => {
   const bytes = (text) => new TextEncoder().encode(text);
