@@ -124,6 +124,24 @@ test('home: everything comes along from the old address, and nothing is overwrit
   await jo.context.close();
 });
 
+test('home: someone new is told where older scripts are, once', async () => {
+  const lee = await world.person('Lee');
+  const bar = () => lee.page.evaluate(() => (document.getElementById('move-alert').hidden ? '' : document.querySelector('#move-alert span').textContent));
+  assert.match(await bar(), /still at its old address/);
+  await lee.page.click('[data-act="move-go"]');
+  await lee.page.waitForFunction(() => location.hostname === '127.0.0.1' && typeof getFlatBlocks === 'function' && !document.getElementById('move-alert').hidden);
+  assert.match(await bar(), /can come along/);
+  await lee.open();
+  await lee.page.click('[data-act="move-later"]');
+  await lee.open();
+  assert.equal(await bar(), '');
+  await lee.context.close();
+  const dee = await world.person('Dee');
+  await dee.type(0, 'INT. HERE');
+  assert.ok(await dee.page.evaluate(() => document.getElementById('move-alert').hidden));
+  await dee.context.close();
+});
+
 // ----- The mailbox by itself -----
 
 function visit(o = {}) {

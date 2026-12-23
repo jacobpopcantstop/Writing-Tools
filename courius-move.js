@@ -13,12 +13,15 @@
 
 // Where Courius lives now. Empty: it has not moved.
 const COURIUS_HOME = 'https://dadskeleton.com/courius/';
-const COURIUS_OLD = ['https://jacobpopcantstop.github.io'];
+const COURIUS_OLD = ['https://jacobpopcantstop.github.io/Writing-Tools/Courius.html'];
+// Until then, a new visitor is told that older scripts are at the old address.
+const COURIUS_TELL_UNTIL = Date.UTC(2027, 5, 1);
 
 const WTMove = (() => {
   // Tests set both in the preferences.
   const home = () => (typeof prefs.home === 'string' ? prefs.home : COURIUS_HOME);
-  const old = () => (Array.isArray(prefs.oldHomes) ? prefs.oldHomes : COURIUS_OLD);
+  const oldPages = () => (Array.isArray(prefs.oldHomes) ? prefs.oldHomes : COURIUS_OLD);
+  const old = () => oldPages().map((page) => new URL(page).origin);
   const homeOrigin = () => { try { return new URL(home()).origin; } catch (_) { return ''; } };
   const DONE = 'writingtools_courius_moved_v1';   // at the old address
   const CAME = 'writingtools_courius_came_v1';    // at the new one
@@ -28,8 +31,22 @@ const WTMove = (() => {
   // ----- The old address -----
 
   const away = () => !!homeOrigin() && homeOrigin() !== location.origin && old().includes(location.origin);
+  // At the new address, with nothing written yet: someone may be looking for
+  // the scripts they left at the old one.
+  function point() {
+    const docs = getDocs();
+    if (homeOrigin() !== location.origin || !oldPages().length || Date.now() > COURIUS_TELL_UNTIL || prefs.moveTold || localStorage.getItem(CAME) || Live.waiting || docs.length > 1 || !docs.every((d) => d.auto) || EDITOR.textContent.trim()) return;
+    const bar = $('move-alert');
+    bar.querySelector('span').textContent = 'Wrote in Courius before? Your scripts are still at its old address.';
+    bar.querySelector('[data-act="move"]').hidden = true;
+    bar.querySelector('[data-act="move-go"]').textContent = 'Get them';
+    bar.querySelector('[data-act="move-later"]').textContent = 'Dismiss';
+    bar.hidden = false;
+    EDITOR.addEventListener('input', () => { bar.hidden = true; }, { once: true });
+  }
   function offer() {
-    if (!away() || (prefs.moveSnooze || 0) > Date.now()) return;
+    if (!away()) { point(); return; }
+    if ((prefs.moveSnooze || 0) > Date.now()) return;
     const bar = $('move-alert');
     const moved = !!localStorage.getItem(DONE);
     const address = home().replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -136,7 +153,7 @@ const WTMove = (() => {
     greet();
   }
   ACTIONS.move = send;
-  ACTIONS['move-go'] = () => { location.href = home() + (/^#live\//.test(location.hash) ? location.hash : ''); };
-  ACTIONS['move-later'] = () => { setPref('moveSnooze', Date.now() + 3 * 86400000); $('move-alert').hidden = true; };
+  ACTIONS['move-go'] = () => { location.href = !away() ? oldPages()[0] : home() + (/^#live\//.test(location.hash) ? location.hash : ''); };
+  ACTIONS['move-later'] = () => { if (away()) setPref('moveSnooze', Date.now() + 3 * 86400000); else setPref('moveTold', true); $('move-alert').hidden = true; };
   return { start: start };
 })();

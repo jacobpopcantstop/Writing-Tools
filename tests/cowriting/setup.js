@@ -115,7 +115,7 @@ async function start() {
       const Socket = window.WebSocket;
       window.boxSockets = [];
       window.WebSocket = class extends Socket { constructor(...a) { super(...a); if (/\/box\//.test(a[0])) window.boxSockets.push(this); } };
-    }, [name, 'ws://localhost:' + RELAY, o.mailbox === false ? '' : mailbox, o.direct !== false, home + '/', oldSite]);
+    }, [name, 'ws://localhost:' + RELAY, o.mailbox === false ? '' : mailbox, o.direct !== false, home + '/', oldSite + '/Writing-Tools/Courius.html']);
     const me = { name, context, page: null };
     me.open = async () => {
       if (!me.page) {
