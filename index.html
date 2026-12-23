@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
-  <title>Writing Tools</title>
-  <meta name="description" content="A screenplay editor with brainstorming, beats, twists and feedback tools built in.">
+  <title>Courius | Writing Tools</title>
+  <meta name="description" content="Courius is a screenplay editor with integrated brainstorming, beats, words and twists, and feedback.">
   <meta name="theme-color" content="#0b0b0d">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b0c10'/><path d='M18 72 L50 18 L82 72' stroke='%23ff6f61' stroke-width='8' fill='none'/><circle cx='50' cy='56' r='10' fill='%23f4d35e'/></svg>">
   <link rel="shortcut icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b0c10'/><path d='M18 72 L50 18 L82 72' stroke='%23ff6f61' stroke-width='8' fill='none'/><circle cx='50' cy='56' r='10' fill='%23f4d35e'/></svg>">
@@ -67,18 +67,8 @@
     .scripts small { flex: none; font-size: 13px; color: var(--muted); }
 
     .section-note { margin-top: 6px; max-width: 68ch; font-size: 14px; color: var(--muted); }
-    .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin-top: 18px; }
-    .tools li { position: relative; }
-    .tool { display: grid; grid-template-columns: 34px 1fr; gap: 12px; height: 100%; padding: 15px 15px 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-    .tool:hover { border-color: var(--mark); }
-    .tool-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--raise); }
-    .tool-icon img, .tool-icon svg { width: 20px; height: 20px; border-radius: 4px; }
-    .tool-icon svg { color: var(--accent); }
-    .tool strong { font-weight: 600; }
-    .tool-name { margin-left: 4px; font-size: 13px; color: var(--muted); }
-    .tool small { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); }
-    .alone { position: absolute; left: 61px; bottom: 11px; padding: 3px 0; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-    .alone:hover { color: var(--text); }
+    .lead .ideas-summary { margin: 18px 0 0; font-size: 14px; max-width: 52ch; }
+    .ideas-summary a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 
     .section-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
     .recent-toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -129,7 +119,6 @@
       .recent-card .recent-tool, .recent-card .recent-stamp { display: none; }
       .recent-card .recent-meta { grid-row: 2; }
       .recent-card .recent-open { grid-row: 1 / 3; grid-column: 2; }
-      .alone { padding: 8px 0; bottom: 3px; }
     }
   </style>
 </head>
@@ -145,11 +134,12 @@
       <section class="lead" aria-label="Courius">
         <div>
           <h1>Courius</h1>
-          <p>A screenplay editor with every writing tool inside it. Your scripts stay in this browser.</p>
+          <p>One workspace to brainstorm, structure, write and revise your scripts. Your work stays in this browser.</p>
           <div class="lead-actions">
             <a class="btn primary" id="open-courius" href="Courius.html">Start writing</a>
             <a class="btn" href="Courius.html#new">New script</a>
           </div>
+          <p class="ideas-summary">Switch to <strong>Ideas</strong> inside Courius for Beats, Brainstorm, Words and twists, and Feedback. <a href="Courius.html#ideas/beathive">Open Ideas</a></p>
           <dl class="modes">
             <div><dt><a href="Courius.html#simple">Simple</a></dt><dd>The page, the formatting keys and nothing in the way.</dd></div>
             <div><dt><a href="Courius.html#pro">Pro</a></dt><dd>Adds the scene board, revisions, locked pages, drafts, reports and table reads.</dd></div>
@@ -159,48 +149,6 @@
           <h2 id="scripts-title">Start with a format</h2>
           <ul id="script-list"></ul>
         </div>
-      </section>
-
-      <section aria-labelledby="ideas-title">
-        <h2 id="ideas-title">Find the idea</h2>
-        <p class="section-note">These open inside Courius, so what you make can go straight into a script.</p>
-        <ul class="tools" id="tools">
-        <li>
-          <a class="tool" href="Courius.html#ideas/joterie">
-            <span class="tool-icon"><img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='25' fill='%23000000'/><path d='M54 15L24 55h28l-4 30 30-40H50l4-30z' fill='%23fd19c8' stroke='%23fd19c8' stroke-width='4' stroke-linejoin='round'/></svg>" alt=""></span>
-            <span><strong>Brainstorm</strong> <span class="tool-name">Joterie</span><small>Jot against a timer, then keep the good ones.</small></span>
-          </a>
-          <a class="alone" href="Joterie.html" title="Open Joterie separately">Open separately</a>
-        </li>
-        <li>
-          <a class="tool" href="Courius.html#ideas/synax">
-            <span class="tool-icon"><img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fd19c8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='3'/><path d='M12 12 L6 6'/><path d='M12 12 L18 6'/><path d='M12 12 L12 20'/><circle cx='6' cy='6' r='1.5' fill='%23fd19c8' stroke='none'/><circle cx='18' cy='6' r='1.5' fill='%23fd19c8' stroke='none'/><circle cx='12' cy='20' r='1.5' fill='%23fd19c8' stroke='none'/></svg>" alt=""></span>
-            <span><strong>Words</strong> <span class="tool-name">Synax</span><small>Roll words, characters and odd situations.</small></span>
-          </a>
-          <a class="alone" href="Synax.html" title="Open Synax separately">Open separately</a>
-        </li>
-        <li>
-          <a class="tool" href="Courius.html#ideas/twists">
-            <span class="tool-icon"><img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%23fd19c8'/><text x='50' y='68' font-size='50' font-weight='bold' fill='white' text-anchor='middle'>?</text></svg>" alt=""></span>
-            <span><strong>Twists</strong> <span class="tool-name">in Synax</span><small>Bend a trending topic into a premise.</small></span>
-          </a>
-          <a class="alone" href="Synax.html#twists" title="Open Twists separately">Open separately</a>
-        </li>
-        <li>
-          <a class="tool" href="Courius.html#ideas/beathive">
-            <span class="tool-icon"><img src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%2308080a'/><path d='M32 14v72M68 14v72' stroke='%23fd19c8' stroke-width='8' stroke-linecap='round'/><path d='M32 72h36M32 50h36M32 28h36' stroke='%23fae84f' stroke-width='7' stroke-linecap='round'/></svg>" alt=""></span>
-            <span><strong>Beats</strong> <span class="tool-name">BeatHive</span><small>Turn a premise into a beat ladder, then a script.</small></span>
-          </a>
-          <a class="alone" href="BeatHive.html" title="Open BeatHive separately">Open separately</a>
-        </li>
-        <li>
-          <a class="tool" href="Courius.html#ideas/feedbackform">
-            <span class="tool-icon"><i data-lucide="clipboard-check"></i></span>
-            <span><strong>Feedback</strong><small>Score a sketch draft and send the notes.</small></span>
-          </a>
-          <a class="alone" href="FeedbackForm.html" title="Open Feedback form separately">Open separately</a>
-        </li>
-        </ul>
       </section>
 
       <section id="recent-sessions" aria-label="Recent work">
