@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>View only · Courius</title>
+  <meta name="description" content="Read a script while it is being written.">
+  <link rel="icon" href="courius-touch.png">
+  <link rel="apple-touch-icon" href="courius-touch.png">
+  <link rel="stylesheet" href="shared-fonts.css">
+  <link rel="stylesheet" href="courius.css">
+  <style>
+    #view-bar { display: flex; align-items: center; gap: 10px; flex: none; min-height: 52px; padding: 6px 14px; padding-top: max(6px, env(safe-area-inset-top)); background: var(--bg); border-bottom: 1px solid var(--line); }
+    #view-bar .what { flex: 1; min-width: 0; }
+    #view-bar h1 { overflow: hidden; margin: 0; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    #view-state { color: var(--muted); font-size: 13px; }
+    #view-bar .tag { flex: none; padding: 3px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    #view-bar a { flex: none; color: var(--accent, var(--text)); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+    #view-theme { flex: none; width: 44px; height: 40px; }
+    #page { cursor: auto; }
+    #editor-container:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
+    #view-note { max-width: 420px; margin: 18vh auto 0; padding: 0 24px; text-align: center; }
+    #view-note h2 { margin: 0 0 8px; font-size: 19px; }
+    #view-note p { color: var(--muted); line-height: 1.5; }
+    @media (max-width: 760px) { #page { padding-bottom: 80px !important; } #view-bar .long { display: none; } }
+    /* The app prints sheets it builds itself; here the text is printed as it is. */
+    @media print {
+      body > #app { display: block !important; height: auto; }
+      #view-bar { display: none; }
+      #editor-container { overflow: visible; background: none; }
+      #desk { margin: 0; }
+      body #page { padding: 0 !important; background: none; box-shadow: none !important; color: #000; }
+    }
+  </style>
+  <script src="shared-theme.js"></script>
+</head>
+<body data-view="flow" data-theme="dark">
+<div id="app">
+  <header id="view-bar">
+    <div class="what"><h1 id="view-name">Courius</h1><div id="view-state" role="status">Connecting…</div></div>
+    <span class="tag">View only</span>
+    <a href="Courius.html" class="long">Write your own</a>
+    <button type="button" class="icon-btn" id="view-theme" aria-label="Switch between light and dark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor"/></svg></button>
+  </header>
+  <main id="editor-container" tabindex="0" aria-label="Script">
+    <div id="view-note" hidden><h2></h2><p></p></div>
+    <div id="desk"><div id="page" hidden></div></div>
+  </main>
+</div>
+<script src="courius-layout.js"></script>
+<script src="courius-mailbox.js"></script>
+<script src="courius-view.js"></script>
+<script src="view-page.js"></script>
+</body>
+</html>

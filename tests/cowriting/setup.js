@@ -167,6 +167,6 @@ async function start() {
       await new Promise((done) => setTimeout(done, 150));
     }
   }
-  return { person, alike, errors, site, home, mailbox, seen: web.seen, main: web.main, stop: async () => { await browser.close(); relay.stop(); box.stop(); front.stop(); web.close(); } };
+  return { browser, person, alike, errors, site, home, mailbox, seen: web.seen, main: web.main, stop: async () => { await browser.close(); relay.stop(); box.stop(); front.stop(); web.close(); } };
 }
 module.exports = { start };

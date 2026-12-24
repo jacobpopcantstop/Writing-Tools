@@ -2,6 +2,14 @@
   "name": "courius-cowriting-tests",
   "private": true,
   "description": "Real browsers writing together through a local mailbox and a local relay. Run: npm install && npx playwright install chromium && npm test",
-  "scripts": { "test": "node --test --test-concurrency=1 cowriting.test.js" },
-  "dependencies": { "playwright": "1.63.0", "wrangler": "4.177.0", "ws": "8.23.4" }
+  "scripts": {
+    "test": "node --test --test-concurrency=1 cowriting.test.js"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "playwright": "1.63.0",
+    "pngjs": "7.0.0",
+    "wrangler": "4.177.0",
+    "ws": "8.23.4"
+  }
 }

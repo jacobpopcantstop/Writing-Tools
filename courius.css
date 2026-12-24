@@ -229,8 +229,10 @@ body[data-view="flow"] #page > .parenthetical[data-pb]::before { left: -144px; r
 ::highlight(find-now) { background-color: var(--yellow); color: #000; }
 
 /* Sticky notes */
-#welcome { position: absolute; z-index: 2; top: 190px; left: 144px; right: 94px; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Only its buttons take taps; the rest is the page underneath. */
+#welcome { pointer-events: none; position: absolute; z-index: 2; top: 190px; left: 144px; right: 94px; display: flex; flex-wrap: wrap; gap: 8px; }
 #welcome[hidden] { display: none; }
+#welcome button { pointer-events: auto; }
 #welcome p { flex-basis: 100%; margin: 0 0 2px; color: var(--muted); font-size: 14px; }
 #notes-layer { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .notes-hidden #notes-layer { display: none; }
@@ -474,6 +476,16 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 #live-panel .join { display: flex; gap: 8px; }
 #live-panel .join .btn { height: auto; min-height: 32px; }
 #live-panel .send { width: 100%; justify-content: center; margin-bottom: 10px; }
+#live-panel .join .field { flex: 1; min-width: 0; }
+#live-panel .join .qr-btn { flex: none; width: 42px; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+#live-panel .join .qr-btn[aria-expanded="true"] { background: var(--raise); color: var(--text); }
+#live-panel #live-view h3 { margin: 10px 0 8px; }
+#live-view p, #live-warn { margin: 0 0 10px; }
+#live-view .join + p, #live-view .qr + p { margin-top: 10px; }
+.qr { margin: 12px 0 4px; text-align: center; }
+/* Always dark on white, whatever the theme: that is what cameras expect. */
+.qr svg { display: block; width: min(260px, 100%); height: auto; margin: 0 auto 8px; border-radius: 10px; background: #fff; }
+.qr figcaption { color: var(--muted); font-size: 13px; }
 #live-panel .rows .row-main span { white-space: normal; }
 #live-panel .rows .btn { flex: none; }
 #live-panel .rows .face { margin: 0 6px 0 2px; }

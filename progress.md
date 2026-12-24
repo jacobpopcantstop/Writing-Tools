@@ -167,3 +167,18 @@ Prompt: set up dadskeleton.com/courius as the home for Courius.
 - `courius-move.js` hands saved work (scripts, drafts, notes, shared scripts) from the old address to the new one, once the person agrees. It never replaces a script that is already there. Links to files on disk and the change history do not come along.
 - Both Workers run in the user's Cloudflare account since 23 December 2026. The root DNS record had to become a proxied CNAME to `custom-domains.chatgpt.site`; with the two A records that ChatGPT Sites suggests, Cloudflare skipped the routes.
 - The co-writing tests now run everything at `/courius/`, through both Workers.
+
+## View-only links and QR codes (December 2026)
+
+Prompt: keep working on those things (view-only links, the hint that swallowed taps), and a QR code that connects whoever scans it.
+
+- **View-only links** (`courius-view.js`, `View.html`, `view-page.js`, `/show/` boxes in `mailbox/worker.js`). `view` in the shared script's settings is a random word; the box, its writing secret and the reading key come from it and the invite key through HKDF. A new word is a new link, an empty one means off. Every co-writer with the script open and the mailbox connected publishes.
+- `snapshot()` in `courius-view.js` is the list of what may leave. **Anything new on a line stays private until it is added there.** It is made from the shared script, never from the screen, so another open script cannot slip in.
+- Turning off must empty the box even without a connection: what is still to be emptied waits in `writingtools_courius_view_off`. A publisher that stops because the link is off sends nothing more but the order to empty.
+- Leaving or deleting a shared script turns its link off if nobody else ever wrote in it; otherwise the co-writers keep it.
+- **QR codes** are drawn by `vendor/qrcode` in the browser. Never use a website for them: the link holds the key.
+- The hint on an empty page let no taps through to the page; it does now.
+
+**Deploy the mailbox before the site.** An old mailbox answers `/show/` with 404, and readers would see "cannot be reached".
+
+**Not tested:** scanning with a real phone's camera (the codes are read back from screenshots by `jsqr`), Firefox. Next in line: approving people as they join, removing one person, comments with names and replies, suggested changes.

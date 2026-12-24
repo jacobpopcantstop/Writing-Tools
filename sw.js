@@ -1,4 +1,4 @@
-const WT_CACHE_NAME = 'writingtools-static-v17';
+const WT_CACHE_NAME = 'writingtools-static-v18';
 const WT_CORE_ASSETS = [
   './',
   './index.html',
@@ -25,11 +25,15 @@ const WT_CORE_ASSETS = [
   './courius-sync.js',
   './courius-transport.js',
   './courius-mailbox.js',
+  './courius-view.js',
+  './View.html',
+  './view-page.js',
   './courius-history.js',
   './courius-check.js',
   './courius-move.js',
   './courius-live.js',
   './vendor/yjs/yjs.min.js',
+  './vendor/qrcode/qrcode.min.js',
   './vendor/trystero/trystero.min.js',
   './courius-drafts.js',
   './courius-store.js',
