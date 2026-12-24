@@ -763,6 +763,7 @@ async function askName() {
 // Turns the open script into a shared one, if it is not one already.
 async function shareScript(patch) {
   if (Live.session) { setLiveInfo(Live.docId, patch); return true; }
+  if (Live.status === 'broken') { setLiveInfo(Live.docId, patch); await attachLive(); return !!Live.session; }
   if (Live.status) return false;
   const doc = getActiveDoc();
   await Drafts.save({ docId: doc.id, name: 'Before writing together', auto: false, html: getEditorHtmlForStorage(), pages: layout ? layout.pages.length : 0, words: layout ? getReport().words : 0 }).catch(() => {});
@@ -773,11 +774,16 @@ async function shareScript(patch) {
 async function shareByLink() {
   if (!(await askName())) return;
   const had = !!transport('link');
-  if (!(await shareScript({ link: true }))) return;
+  say('Making your invite link…');
+  if (!(await shareScript({ link: true }))) { sayNoLink(); return; }
   if (!had && !transport('link') && CAN_LINK) startLink();
   startBox();
   openLive();
-  copyInvite();
+  copyInvite(true);
+}
+function sayNoLink() {
+  if (Live.status === 'elsewhere') say('This script is open in another tab. Invite people from there.', 'error');
+  else say(Live.status === 'broken' ? 'No invite link yet: part of Courius did not load. Check your connection and try again.' : 'The invite link is not ready yet. Try again in a moment.', 'error');
 }
 async function shareByFolder() {
   let dir;
@@ -1049,14 +1055,24 @@ selectionListeners.push((block) => {
 
 // ===== The panel =====
 
-function copyInvite() {
+// Phones and tablets have a menu that sends a link by message, mail or an app.
+const CAN_SEND = typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
+// By itself right after the link is made. Phones only allow copying on a tap,
+// and the link took a moment, so there it may not work.
+function copyInvite(byItself) {
   if (!Live.info) return;
   const done = () => say('Invite link copied. Send it to your co-writer.', 'success');
-  navigator.clipboard.writeText(inviteLink(Live.info)).then(done, () => {
+  const copied = navigator.clipboard ? navigator.clipboard.writeText(inviteLink(Live.info)) : Promise.reject(new Error('no clipboard'));
+  copied.then(done, () => {
+    if (byItself && CAN_SEND) { say('Your invite link is ready to send.', 'success'); return; }
     const field = $('live-link');
-    if (field) { field.focus(); field.select(); }
+    if (field) { field.focus(); field.setSelectionRange(0, field.value.length); }
     say('Copy the link from the box and send it to your co-writer.');
   });
+}
+function sendInvite() {
+  if (!Live.info) return;
+  navigator.share({ title: 'Write with me in Courius', url: inviteLink(Live.info) }).catch((err) => { if (!err || err.name !== 'AbortError') copyInvite(); });
 }
 const CHECK_BTN = '<button type="button" class="btn" data-live="check">' + icon('check') + 'Check the connection</button>';
 const liveFacts = () => '<details class="facts"><summary>How it works, and who can see what</summary>' +
@@ -1082,7 +1098,7 @@ function fillLive() {
         '<h3>Join someone</h3><form class="join" id="live-join"><input class="field" id="live-paste" placeholder="Paste the invite link" aria-label="Invite link" autocomplete="off"><button type="submit" class="btn">Join</button></form>' +
         (CAN_FOLDER ? '<button type="button" class="btn" data-live="join-folder">' + icon('folder') + 'Join from a shared folder</button>' : '') + CHECK_BTN + liveFacts()
       : '<p id="live-state" role="status"></p><ul class="rows" id="live-people"></ul>' +
-        '<div id="live-invite"><h3>Invite</h3><div class="join"><input class="field" id="live-link" readonly aria-label="Invite link"><button type="button" class="btn primary" data-live="copy">' + icon('copy') + 'Copy link</button></div></div>' +
+        '<div id="live-invite"><h3>Invite</h3>' + (CAN_SEND ? '<button type="button" class="btn primary send" data-live="send">' + icon('share') + 'Send invite link</button>' : '') + '<div class="join"><input class="field" id="live-link" readonly aria-label="Invite link"><button type="button" class="btn' + (CAN_SEND ? '' : ' primary') + '" data-live="copy">' + icon('copy') + 'Copy link</button></div></div>' +
         (boxUrl() ? '<label class="check" id="live-box"><input type="checkbox"> Keep changes in the mailbox, scrambled, for people who are not here</label>' : '') +
         '<div class="stack" id="live-more"></div>' + CHECK_BTN + liveFacts() + '<div class="stack"><button type="button" class="btn danger" data-live="stop">Stop writing together</button></div>';
     const join = root.querySelector('#live-join');
@@ -1127,6 +1143,7 @@ SHEET.addEventListener('click', async (e) => {
   if (act === 'folder') { SHEET.close(); shareByFolder(); }
   if (act === 'join-folder') { SHEET.close(); joinByFolder(); }
   if (act === 'copy') copyInvite();
+  if (act === 'send') sendInvite();
   if (act === 'changes') WTChanges.show();
   if (act === 'check') WTCheck.show();
   if (act === 'stop') { SHEET.close(); stopLive(); }

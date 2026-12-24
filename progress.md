@@ -150,6 +150,8 @@ Known limits: the second half of a line that two people split at the same instan
 Prompt: make the collaboration more robust, reliable and legit; set up the mailbox in the user's Cloudflare account.
 
 - **Mailbox** (`mailbox/worker.js`, `courius-mailbox.js`): one Durable Object per script stores scrambled changes until everyone has them. Box name and key both come from the invite key through HKDF, with separate purposes. Changes are kept after 1.5 s of rest and at most every 5 s, sent live every 250 ms, and packed into one entry at 300 entries or 4 MB. The latest words always lie scrambled and ready, because Safari's engine gives a closing page no time to encrypt.
+- **Test co-writing by the buttons, with no name saved.** Until 24 December 2026 every box opened from another box answered itself as cancelled, because browsers send a dialog's `close` a moment late. Inviting, joining by pasted link, renaming and stopping did nothing, and the tests missed it because they started with a name. `settleSheet` in `courius-app.js` is the one place that answers a box.
+- On an iPhone the keyboard covers the page; `--vh` and `--vt` are set only while it does.
 - `COURIUS_MAILBOX` in `courius-mailbox.js` holds its address; empty hides the feature. Tests set `liveMailbox` in the preferences instead.
 - **Change history** (`courius-history.js`): every line carries who touched it last (`w`), so changes are signed even when they arrive days later. Moving a scene signs only its heading. Sharing or reopening a script signs nothing.
 - **Connection check** (`courius-check.js`) and its report.

@@ -444,6 +444,8 @@ dialog { width: min(460px, calc(100vw - 32px)); max-height: min(84dvh, 760px); p
 dialog.wide { width: min(720px, calc(100vw - 32px)); }
 dialog[open] { display: flex; flex-direction: column; }
 dialog { outline: 0; }
+/* The keyboard covers the page: sit on top of it, not behind it. */
+body[data-covered] dialog { top: calc(var(--vt, 0px) + var(--vh, 100dvh)); bottom: auto; margin-block: 0; translate: 0 -100%; max-height: calc(var(--vh, 100dvh) - 8px); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 .sheet-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 8px 20px; }
 .sheet-top h2 { font-size: 17px; font-weight: 600; }
@@ -471,6 +473,7 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 #live-panel .start .i { margin-bottom: 4px; }
 #live-panel .join { display: flex; gap: 8px; }
 #live-panel .join .btn { height: auto; min-height: 32px; }
+#live-panel .send { width: 100%; justify-content: center; margin-bottom: 10px; }
 #live-panel .rows .row-main span { white-space: normal; }
 #live-panel .rows .btn { flex: none; }
 #live-panel .rows .face { margin: 0 6px 0 2px; }

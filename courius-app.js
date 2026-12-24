@@ -13,10 +13,19 @@ const isPro = () => prefs.mode === 'pro';
 
 const SHEET = $('sheet');
 let sheetDone = null;
+// Answers whoever opened the box that is on its way out.
+function settleSheet() {
+  const done = sheetDone;
+  const answer = SHEET.returnValue || '';
+  sheetDone = null;
+  SHEET.returnValue = '';
+  if (done) done(answer);
+}
 function openSheet(title, html, opts) {
   const o = opts || {};
   closeMenu();
   if (SHEET.open) SHEET.close();
+  settleSheet();
   SHEET.className = o.wide ? 'wide' : '';
   SHEET.setAttribute('aria-labelledby', 'sheet-title');
   SHEET.innerHTML = '<div class="sheet-top"><h2 id="sheet-title">' + escapeHtml(title) + '</h2><button type="button" class="icon-btn" data-close aria-label="Close">' + icon('x') + '</button></div>' +
@@ -27,7 +36,9 @@ function openSheet(title, html, opts) {
   SHEET.focus();
   return new Promise((resolve) => { sheetDone = resolve; });
 }
-SHEET.addEventListener('close', () => { const done = sheetDone; sheetDone = null; if (done) done(SHEET.returnValue || ''); SHEET.returnValue = ''; });
+// Browsers send "close" a moment later. If another box is open by then, it is
+// not the one that closed, and must not be answered.
+SHEET.addEventListener('close', () => { if (!SHEET.open) settleSheet(); });
 SHEET.addEventListener('mousedown', (e) => { if (e.target === SHEET) SHEET.close(); });
 
 // Asks a yes/no question, or for text when `value` is given.
@@ -1465,15 +1476,29 @@ layoutListeners.push(() => {
   }, 120);
 });
 
-// Keep the phone toolbar above the on-screen keyboard.
+// Keep the phone toolbar and the boxes above the on-screen keyboard. On an
+// iPhone it covers the page, and only the visual viewport knows how much.
 if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const root = document.documentElement.style;
   const fit = () => {
-    const vv = window.visualViewport;
-    document.documentElement.style.setProperty('--vh', vv.height + 'px');
-    document.body.toggleAttribute('data-keyboard', isPhone() && window.innerHeight - vv.height > 120);
-    if (isPhone() && vv.offsetTop) window.scrollTo(0, 0);
+    if (vv.scale > 1.02) return; // zoomed in, not covered
+    const covered = window.innerHeight - vv.height > 120;
+    document.body.toggleAttribute('data-covered', covered);
+    document.body.toggleAttribute('data-keyboard', covered && isPhone());
+    if (covered) {
+      root.setProperty('--vh', vv.height + 'px');
+      root.setProperty('--vt', vv.offsetTop + 'px');
+    } else {
+      // The stylesheet's own measure follows the browser's bars as they come and go.
+      root.removeProperty('--vh');
+      root.removeProperty('--vt');
+    }
   };
-  window.visualViewport.addEventListener('resize', () => { fit(); setTimeout(ensureCaretVisible, 60); });
+  vv.addEventListener('resize', () => { fit(); if (isPhone() && vv.offsetTop) window.scrollTo(0, 0); setTimeout(ensureCaretVisible, 60); });
+  vv.addEventListener('scroll', fit);
+  window.addEventListener('resize', fit);
+  document.addEventListener('focusout', () => setTimeout(fit, 400));
   fit();
 }
 
