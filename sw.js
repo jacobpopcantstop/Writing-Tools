@@ -1,4 +1,4 @@
-const WT_CACHE_NAME = 'writingtools-static-v16';
+const WT_CACHE_NAME = 'writingtools-static-v17';
 const WT_CORE_ASSETS = [
   './',
   './index.html',

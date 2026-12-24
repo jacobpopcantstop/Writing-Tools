@@ -103,8 +103,22 @@ async function start() {
   const errors = [];
 
   // direct: false gives someone whose network blocks direct connections.
+  // An empty name is someone who was never asked for one. phone: true gives a
+  // small touch screen with a share menu, and a keyboard that covers the page
+  // the way it does on an iPhone: only the visual viewport knows about it.
   async function person(name, o = {}) {
-    const context = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+    const context = await browser.newContext(o.phone ? { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true } : { viewport: { width: 1100, height: 760 } });
+    if (o.phone) await context.addInitScript(() => {
+      const vv = new EventTarget();
+      let keys = 0, up = 0;
+      Object.defineProperties(vv, { height: { get: () => window.innerHeight - keys }, offsetTop: { get: () => up }, width: { get: () => window.innerWidth }, offsetLeft: { get: () => 0 }, pageTop: { get: () => up }, pageLeft: { get: () => 0 }, scale: { get: () => 1 } });
+      Object.defineProperty(window, 'visualViewport', { value: vv });
+      window.keyboard = (height, scrolled) => { keys = height; up = scrolled || 0; vv.dispatchEvent(new Event('resize')); vv.dispatchEvent(new Event('scroll')); };
+      window.sent = [];
+      navigator.share = async (what) => { window.sent.push(what); };
+      // As on an iPhone once the tap is a moment ago.
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('NotAllowedError')) } });
+    });
     context.setDefaultTimeout(10000);
     await context.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && /^http/.test(url.protocol), (r) => r.abort());
     await context.addInitScript(([who, relayUrl, boxUrl, direct, homeUrl, oldUrl]) => {

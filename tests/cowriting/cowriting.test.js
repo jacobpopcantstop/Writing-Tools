@@ -201,6 +201,78 @@ test('mailbox: refuses other sites, floods and crowds', async () => {
 
 // ----- People -----
 
+// Everything by the buttons, as someone who has never used it: that is how a
+// box that answered itself got past the tests that start in the middle.
+test('a first invite, by the buttons: name, link, joining, renaming, stopping', async () => {
+  const ann = await world.person('');
+  const title = (p) => p.page.waitForFunction(() => SHEET.open && document.getElementById('sheet-title').textContent).then((h) => h.jsonValue());
+  await ann.page.click('#live-btn');
+  await ann.page.click('[data-live="link"]');
+  assert.equal(await title(ann), 'What should others call you?');
+  await ann.page.waitForTimeout(300);
+  await ann.page.fill('#ask-value', 'Ann');
+  await ann.page.click('#sheet .sheet-foot .primary');
+  await ann.page.waitForSelector('#live-link');
+  const link = await ann.page.inputValue('#live-link');
+  assert.match(link, /\/courius\/#live\/[\w-]+\/[\w-]+$/);
+
+  const bob = await world.person('');
+  await bob.page.click('#live-btn');
+  await bob.page.fill('#live-paste', link);
+  await bob.page.click('#live-join [type="submit"]');
+  await bob.page.waitForSelector('#ask-value');
+  await bob.page.waitForTimeout(300);
+  await bob.page.fill('#ask-value', 'Bob');
+  await bob.page.keyboard.press('Enter');
+  await bob.page.waitForFunction(() => Live.session && !Live.waiting, null, { timeout: 20000 });
+  await ann.meets();
+  assert.equal(await ann.page.evaluate(() => writers()[0].name), 'Bob');
+
+  await ann.page.click('[data-live="rename"]');
+  await ann.page.waitForSelector('#ask-value');
+  await ann.page.waitForTimeout(300);
+  await ann.page.fill('#ask-value', 'Anna');
+  await ann.page.click('#sheet .sheet-foot .primary');
+  await bob.page.waitForFunction(() => writers().some((w) => w.name === 'Anna'));
+  assert.equal(await title(ann), 'Writing together');
+
+  await ann.page.click('[data-live="stop"]');
+  await ann.page.waitForTimeout(300);
+  assert.equal(await title(ann), 'Stop writing together?');
+  await ann.page.click('#sheet .sheet-foot [type="submit"]');
+  await ann.page.waitForFunction(() => !Live.info && !SHEET.open);
+  await ann.context.close();
+  await bob.context.close();
+});
+
+test('on a phone: the boxes stay above the keyboard, and the link can be sent', async () => {
+  const kim = await world.person('', { phone: true });
+  const box = () => kim.page.evaluate(async () => { await Promise.all(SHEET.getAnimations().map((a) => a.finished)); const r = SHEET.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; });
+  await kim.page.tap('#live-btn');
+  await kim.page.tap('[data-live="link"]');
+  await kim.page.waitForSelector('#ask-value');
+  await kim.page.waitForTimeout(300);
+  await kim.page.evaluate(() => keyboard(330));
+  let at = await box();
+  assert.ok(at.top >= 0 && at.bottom <= 760 - 330 + 1, JSON.stringify(at));
+  // iPhones push the page up to show the field. The box follows.
+  await kim.page.evaluate(() => keyboard(330, 120));
+  at = await box();
+  assert.ok(at.top >= 120 && at.bottom <= 120 + 760 - 330 + 1, JSON.stringify(at));
+  await kim.page.fill('#ask-value', 'Kim');
+  await kim.page.tap('#sheet .sheet-foot .primary');
+  await kim.page.evaluate(() => keyboard(0));
+  await kim.page.waitForSelector('#live-link');
+  assert.equal(await kim.page.evaluate(() => Math.round(document.getElementById('app').getBoundingClientRect().height)), 760);
+  at = await box();
+  assert.equal(at.bottom, 760);
+  await kim.page.tap('[data-live="send"]');
+  const sent = await kim.page.evaluate(() => window.sent);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, await kim.page.inputValue('#live-link'));
+  await kim.context.close();
+});
+
 test('two people who are never there at the same time', async () => {
   const maya = await world.person('Maya', { direct: false });
   const link = await maya.share();
