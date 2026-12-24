@@ -1,5 +1,7 @@
 # Writing Tools
 
+**[Open Courius](https://dadskeleton.com/courius/)** · [All the tools](https://dadskeleton.com/courius/index.html)
+
 Courius, a screenplay editor that runs in the browser, with a set of idea tools built into it. Everything is static files and local storage: no account, no server, no build step, and it works offline once opened.
 
 ## Courius
@@ -22,12 +24,17 @@ Courius, a screenplay editor that runs in the browser, with a set of idea tools 
 
 **Files on disk.** In Chrome and Edge, **Export > Save to a file as you write** keeps an `.fdx` or `.fountain` file up to date, in a synced folder if you like. If something else changes that file, Courius stops writing to it and asks. Safari and Firefox do not let a page do this, so there Courius reminds you to download a copy when a script has gone days without one. Installed as an app from Chrome or Edge, Courius also opens these files from the desktop.
 
-**Writing together.** The people button in the top bar shares a script live, for free, without an account or a server of ours. There are two ways, and a script can use both:
+**Writing together.** The people button in the top bar shares a script live, for free, without an account. There are three ways, and a script can use them all:
 
 - **Live link.** Send the invite link. The browsers connect to each other directly and everyone sees each line, caret and scene move as it happens. Public relays make the introduction and carry only scrambled connection details, never the script. Both writers need Courius open at the same time. Some office and phone networks block direct connections; the panel says so when that happens.
+- **Mailbox.** A small service in your own Cloudflare account that keeps changes until your co-writers open the script, and carries them live where a direct connection is blocked. Changes are scrambled in the browser with the key from the invite link, so the mailbox holds nothing it can read. It fits Cloudflare's free plan. See [mailbox/README.md](mailbox/README.md).
 - **Shared folder** (Chrome and Edge on a computer). Pick a folder that Google Drive, Dropbox, iCloud Drive or OneDrive already keeps in sync and that you share with your co-writer. Each writer's changes travel as a file there, so you can write at different times, and changes arrive as fast as the drive syncs.
 
 Edits merge letter by letter, also after working offline, and undo only takes back your own. A line somebody is writing in stays when someone else deletes it at that moment. If two people split the same line at the same instant, its second half shows up twice; delete one. A shared script is written in one tab at a time: a second tab follows along, and **Write here** moves the pen to it. Anyone with the invite link can edit, so send it only to people you write with. **Stop sharing** makes the link useless for you, and everyone keeps their copy.
+
+**Who changed what.** Coming back to a shared script, Courius says who changed how many lines while you were away. **See who changed what** lists the changes by person and scene, before and after, and can put any of them back. The list is kept in your browser and starts when you first open the script with this version.
+
+**Check the connection** (in the same panel) tries each thing co-writing depends on and says in plain words what works on this network. **Copy report** gives you a text to send to someone who helps you; it holds no names, addresses, links or script text.
 
 **Reviewing a version.** You can also just send an export. When their version comes back, open it and Courius offers to review it: each difference is shown with who made it, and you keep yours or take theirs. The merge is one step to undo. It works from the copy saved when you exported, so it can tell your changes from theirs.
 
@@ -101,6 +108,14 @@ What it checks:
 
 The script starts its own local static server and exits non-zero on failure.
 
+Writing together has its own tests, with several real browsers, a mailbox in Cloudflare's local runtime and a local relay. One of them types, disconnects and reloads at random and then counts every letter:
+
+```bash
+cd tests/cowriting && npm install && npx playwright install chromium && npm test
+```
+
+GitHub runs all three after every push (`.github/workflows/tests.yml`). The tools themselves still need no build and no packages.
+
 ## How it is put together
 
 - `courius-layout.js`: the page engine. Line breaks, page breaks, (MORE)/(CONT'D), scene lengths, locked pages, format checks, draft compare
@@ -110,8 +125,14 @@ The script starts its own local static server and exits non-zero on failure.
 - `courius-merge.js`: works out who changed what between two versions
 - `courius-review.js`: the screen for choosing between them
 - `courius-sync.js`: the shared script behind live co-writing, on `vendor/yjs` (Yjs, MIT). Runs without a browser
-- `courius-transport.js`: the two ways it travels: browser to browser with `vendor/trystero` (Trystero, MIT), or as files in a synced folder
+- `courius-transport.js`: two of the ways it travels: browser to browser with `vendor/trystero` (Trystero, MIT), or as files in a synced folder
+- `courius-mailbox.js`: the third way, through the mailbox, and the scrambling. The mailbox's address is at the top of this file
+- `mailbox/`: the mailbox itself, a Cloudflare Worker
+- `home/`: shows the suite at `dadskeleton.com/courius`, another Worker. See [home/README.md](home/README.md)
+- `courius-move.js`: brings saved work from the old address to the new one. The new address is at the top of this file
 - `courius-live.js`: sharing, joining, other people's carets, and saving shared scripts
+- `courius-history.js`: who changed what, and what changed while you were away
+- `courius-check.js`: the connection check and its report
 - `courius-writing.js`: the log of words and time, and its panel
 - `courius-files.js`: saving to a file on disk, outside changes, and the reminder to keep a copy
 - `courius-store.js`, `courius-drafts.js`: scripts in localStorage, drafts in IndexedDB

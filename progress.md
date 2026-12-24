@@ -144,3 +144,24 @@ Method: a ledger that follows every typed word through random edits, late and re
 - Renaming a shared script renames it for everyone. Shared settings are checked before use. Reopening a script with dual dialogue writes nothing.
 
 Known limits: the second half of a line that two people split at the same instant appears twice. Not tried: public relays, two real networks, a real synced folder, real Safari and phones, Firefox.
+
+## A mailbox, change history, a connection check and automatic tests (December 2026)
+
+Prompt: make the collaboration more robust, reliable and legit; set up the mailbox in the user's Cloudflare account.
+
+- **Mailbox** (`mailbox/worker.js`, `courius-mailbox.js`): one Durable Object per script stores scrambled changes until everyone has them. Box name and key both come from the invite key through HKDF, with separate purposes. Changes are kept after 1.5 s of rest and at most every 5 s, sent live every 250 ms, and packed into one entry at 300 entries or 4 MB. The latest words always lie scrambled and ready, because Safari's engine gives a closing page no time to encrypt.
+- `COURIUS_MAILBOX` in `courius-mailbox.js` holds its address; empty hides the feature. Tests set `liveMailbox` in the preferences instead.
+- **Change history** (`courius-history.js`): every line carries who touched it last (`w`), so changes are signed even when they arrive days later. Moving a scene signs only its heading. Sharing or reopening a script signs nothing.
+- **Connection check** (`courius-check.js`) and its report.
+- **Tests on GitHub**: unit tests, the smoke suite and `tests/cowriting` (real browsers, Cloudflare's local runtime, exact letter counts).
+
+**Not tested:** the mailbox on Cloudflare itself, two real networks, real Safari and phones, Firefox. Next in line: approving people as they join, view-only links, removing one person, comments with names and replies, suggested changes.
+
+## A home at dadskeleton.com/courius (December 2026)
+
+Prompt: set up dadskeleton.com/courius as the home for Courius.
+
+- `home/worker.js` shows the GitHub Pages site under `/courius`; the rest of the domain is untouched. The domain is on Cloudflare with the proxy on, and its main site is made with ChatGPT. The mailbox moved from `workers.dev` to `/courius/mailbox`.
+- `courius-move.js` hands saved work (scripts, drafts, notes, shared scripts) from the old address to the new one, once the person agrees. It never replaces a script that is already there. Links to files on disk and the change history do not come along.
+- Both Workers run in the user's Cloudflare account since 23 December 2026. The root DNS record had to become a proxied CNAME to `custom-domains.chatgpt.site`; with the two A records that ChatGPT Sites suggests, Cloudflare skipped the routes.
+- The co-writing tests now run everything at `/courius/`, through both Workers.

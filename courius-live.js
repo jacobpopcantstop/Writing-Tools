@@ -11,7 +11,7 @@
 const Live = {
   session: null, docId: '', info: null, waiting: false, links: [], status: '', release: null,
   change: null, queue: [], drainTimer: 0, composing: false, heldSince: 0, applying: false,
-  unsaved: [], tail: [], commitTimer: 0, caretBefore: null, others: []
+  unsaved: [], tail: [], commitTimer: 0, caretBefore: null, others: [], box: null
 };
 const LIVE_BTN = $('live-btn');
 const LIVE_LAYER = $('live-layer');
@@ -65,6 +65,7 @@ function setLiveInfo(docId, patch) {
 function forgetLive(docId) {
   localStorage.removeItem(LIVE_TAIL + docId);
   LiveStore.remove('state', docId).catch(() => {});
+  WTChanges.forget(docId);
   LiveStore.remove('folders', docId).catch(() => {});
 }
 const inviteLink = (info) => location.origin + location.pathname + '#live/' + info.id + '/' + info.key;
@@ -316,10 +317,11 @@ function noteChange(c) {
   c.lines.forEach((id) => all.lines.add(id));
   ['order', 'title', 'settings', 'beats'].forEach((k) => { all[k] = all[k] || c[k]; });
 }
-function receiveLive(update, from) {
+function receiveLive(update, from, done) {
   if (!Live.session) return;
+  if (!Live.queue.length && !update.length) { if (done) done(); return; }
   if (!Live.queue.length) Live.heldSince = Date.now();
-  Live.queue.push([update, from]);
+  Live.queue.push([update, from, done]);
   if (!Live.drainTimer) Live.drainTimer = setTimeout(drainLive, 60);
 }
 function sharingLine() {
@@ -340,9 +342,13 @@ function drainLive() {
   const scroll = Live.waiting ? null : holdScroll();
   const queue = Live.queue;
   Live.queue = [];
-  queue.forEach(([update, from]) => { try { Live.session.apply(update, from); } catch (_) {} });
+  queue.forEach(([update, from, done]) => {
+    try { if (update.length) Live.session.apply(update, from); } catch (_) {}
+    if (done) done();
+  });
   if (Live.waiting) { if (!Live.session.empty()) welcomeIn(); return; }
   syncName();
+  syncBox();
   if (!Live.change) return;
   const change = Live.change;
   Live.change = null;
@@ -412,6 +418,25 @@ function syncName() {
   }
 }
 
+// Whether the mailbox is used is one decision for the whole script.
+function syncBox() {
+  if (!Live.session || Live.waiting || !Live.info || !Live.info.link) return;
+  const want = Live.session.box();
+  if (want === 'off' && Live.info.box !== false) { setLiveInfo(Live.docId, { box: false }); stopTransport('box'); }
+  if (want === 'on' && Live.info.box === false) { setLiveInfo(Live.docId, { box: undefined }); startBox(); }
+}
+function useBox(on) {
+  if (!Live.session || Live.waiting) return;
+  Live.session.push({ meta: { box: on ? 'on' : 'off' } }, { seed: true });
+  setLiveInfo(Live.docId, { box: on ? undefined : false });
+  const box = transport('box');
+  if (!on && box) { box.close(); stopTransport('box'); Live.box = null; }
+  if (on && !box) startBox(true);
+  scheduleSave();
+}
+const boxUrl = () => (typeof prefs.liveMailbox === 'string' ? prefs.liveMailbox : COURIUS_MAILBOX);
+const mayBox = (info) => !!(info && info.link && info.key && info.box !== false && boxUrl());
+
 // ===== Saving the shared script =====
 
 function persistLive() {
@@ -437,8 +462,10 @@ async function commitLive() {
   const docId = Live.docId;
   const mark = Live.mark;
   const session = Live.session;
+  const box = transport('box');
+  if (box) Live.box = box.position();
   try {
-    await LiveStore.put('state', { docId: docId, mark: mark, state: session.state(), at: Date.now() });
+    await LiveStore.put('state', { docId: docId, mark: mark, state: session.state(), at: Date.now(), box: Live.box });
     // Anything saved while this was writing keeps its own tail.
     if (Live.session !== session) { if (tailMark(docId) === mark) localStorage.removeItem(LIVE_TAIL + docId); return; }
     if (Live.mark === mark) { Live.tail = []; localStorage.removeItem(LIVE_TAIL + docId); }
@@ -455,13 +482,18 @@ saveListeners.push(persistLive);
 // ===== Starting and stopping =====
 
 function makeSession() {
-  const s = WTSync.open(WTYjs, { types: ELEMENT_TYPES, attrs: BLOCK_ATTRS, title: SHARED_TITLE, settings: SHARED_SETTINGS });
+  const s = WTSync.open(WTYjs, { types: ELEMENT_TYPES, attrs: BLOCK_ATTRS, title: SHARED_TITLE, settings: SHARED_SETTINGS, me: () => me().id });
   s.onChange(noteChange);
   s.undoer.on('stack-item-added', (e) => {
     e.stackItem.meta.set('label', Live.editLabel || '');
     e.stackItem.meta.set('caret', e.type === 'undo' ? Live.caretBefore : caretSpot());
   });
-  s.onUpdate((update, from) => { Live.unsaved.push(update); Live.links.forEach((t) => { if (t !== from) t.send(update); }); });
+  s.onUpdate((update, from) => {
+    Live.unsaved.push(update);
+    WTChanges.soon();
+    if (Live.box && !transport('box')) Live.box.clean = false;
+    Live.links.forEach((t) => { if (t !== from) t.send(update, from); });
+  });
   return s;
 }
 const hub = {
@@ -470,10 +502,19 @@ const hub = {
   about: () => ({ id: Live.info.id, key: Live.info.key, name: (getActiveDoc() || {}).name || 'Shared script' }),
   card: () => Object.assign(me(), Live.session && !Live.waiting ? shareCaret() : {}),
   receive: receiveLive,
+  link: () => transport('link'),
+  // The mailbox has everything. Remember that, so the next visit starts there.
+  settled: () => { clearTimeout(Live.commitTimer); Live.commitTimer = setTimeout(() => { if (Live.unsaved.length) persistLive(); else commitLive(); }, 1500); },
+  boxClosed: () => {
+    setLiveInfo(Live.docId, { box: false });
+    stopTransport('box');
+    if (!Live.waiting && Live.session) Live.session.push({ meta: { box: 'off' } }, { seed: true });
+  },
   // Another computer has this browser's id, perhaps because the browser's data
   // was copied. Take a new one, or each would overwrite the other's file.
   clash: () => {
     localStorage.removeItem(LIVE_ME);
+    signIn();
     const folder = transport('folder');
     if (Live.info && Live.info.file) setLiveInfo(Live.docId, { file: folderFile() });
     setTimeout(() => { if (folder && transport('folder') === folder) startFolder(folder.dir); Live.links.forEach((t) => t.wave()); }, 0);
@@ -492,13 +533,14 @@ function shareCaret() {
 
 function detachLive() {
   if (Live.session) {
+    WTChanges.end();
     if (Live.unsaved.length || Live.tail.length) commitLive();
     Live.links.forEach((t) => t.stop());
     Live.session.close();
   }
   if (Live.release) { Live.release(); Live.release = null; }
   clearTimeout(Live.drainTimer);
-  Object.assign(Live, { session: null, info: null, docId: '', waiting: false, links: [], status: '', change: null, queue: [], drainTimer: 0, unsaved: [], tail: [], mark: '', caretBefore: null, others: [] });
+  Object.assign(Live, { session: null, info: null, docId: '', waiting: false, links: [], status: '', change: null, queue: [], drainTimer: 0, unsaved: [], tail: [], mark: '', caretBefore: null, others: [], box: null });
   lineIds = new WeakMap();
   lineNodes = new Map();
   dualIds = new WeakMap();
@@ -601,6 +643,8 @@ async function attachLive() {
   Live.unsaved = [];
   Live.status = '';
   if (tail) Live.tail = [tail.update];
+  Live.box = (rec && rec.box) || null;
+  if (Live.box && tail) Live.box.clean = false;
   if (info.waiting && Live.session.empty()) startWaiting();
   else if (info.seed) {
     pushPage({ seed: true });
@@ -633,7 +677,10 @@ window.addEventListener('storage', (e) => {
   setTimeout(() => { if (!Live.docId && liveInfo(getActiveDocId())) attachLive(); }, 3000);
 });
 
+function signIn() { if (Live.session && !Live.waiting && prefs.coName) Live.session.join(me().id, me().name); }
 function begin() {
+  WTChanges.begin(Live.docId);
+  signIn();
   sharedUndo = { undo: () => sharedStep('undo'), redo: () => sharedStep('redo') };
   Live.caretBefore = caretSpot();
   drawLive();
@@ -673,6 +720,7 @@ function welcomeIn() {
 async function openLinks(turn) {
   const docId = Live.docId;
   if (Live.info.link && CAN_LINK) startLink();
+  if (mayBox(Live.info)) startBox();
   if (Live.info.folder && CAN_FOLDER) {
     const rec = await LiveStore.get('folders', docId).catch(() => null);
     if (turn !== attachTurn) return;
@@ -683,6 +731,13 @@ function startLink() {
   const t = linkTransport(hub, Live.info.id, Live.info.key, prefs.liveRelays);
   Live.links.push(t);
   t.start().catch(() => { t.state = 'offline'; liveChanged(); });
+  liveChanged();
+}
+function startBox(reopen) {
+  if (transport('box') || !mayBox(Live.info)) return;
+  const t = boxTransport(hub, Live.info.id, Live.info.key, boxUrl(), Live.box, reopen);
+  Live.links.push(t);
+  t.start().catch(() => { t.state = 'unreached'; liveChanged(); });
   liveChanged();
 }
 function startFolder(dir) {
@@ -719,7 +774,8 @@ async function shareByLink() {
   if (!(await askName())) return;
   const had = !!transport('link');
   if (!(await shareScript({ link: true }))) return;
-  if (!had && !transport('link')) startLink();
+  if (!had && !transport('link') && CAN_LINK) startLink();
+  startBox();
   openLive();
   copyInvite();
 }
@@ -744,6 +800,7 @@ async function useFolder(dir) {
   stopTransport('folder');
   startFolder(dir);
   if (!transport('link') && CAN_LINK) startLink();
+  startBox();
 }
 
 // Joining makes a new script here and fills it with the shared one.
@@ -819,7 +876,7 @@ function writers() {
   const all = new Map();
   Live.links.forEach((t) => t.people.forEach((p, peer) => {
     const old = all.get(p.id);
-    if (!old || (p.here && !old.here)) all.set(p.id, Object.assign({ peer: peer }, p, { at: Math.max(p.at || 0, (old && old.at) || 0) }));
+    if (!old || (p.here && (!old.here || p.at > old.at))) all.set(p.id, Object.assign({ peer: peer }, p, { at: Math.max(p.at || 0, (old && old.at) || 0) }));
   }));
   // Everyone works the colors out from the same list, so they match.
   const ids = Array.from(all.keys()).concat(me().id).sort();
@@ -839,14 +896,22 @@ function liveStatus() {
   if (Live.status === 'broken') return 'The co-writing code did not load. Check your connection and reload.';
   const link = transport('link');
   const folder = transport('folder');
+  const box = transport('box');
+  const here = writers().some((p) => p.here);
   const out = [];
-  if (link) {
+  if (box && !Live.waiting && box.state === 'ok') {
+    out.push(here ? 'Live. Changes arrive as they are typed.' : box.pending() ? 'Sending your latest changes…' : 'Everything you wrote is in the mailbox. Your co-writers get it when they open the script.');
+  } else if (box && !Live.waiting && box.state === 'full') {
+    out.push('The mailbox has no room for this script. Changes still go to co-writers who have it open at the same time.');
+  } else if (link) {
+    const waiting = 'It arrives when someone who has it opens it. If they have it open now, check that you have the whole invite link.';
     out.push({
-      connecting: 'Connecting…', alone: Live.waiting ? 'It arrives when someone who has it opens it. If they have it open now, check that you have the whole invite link.' : 'Connected. Nobody else is here right now; changes are kept and sent when they are.',
+      connecting: 'Connecting…', alone: Live.waiting ? waiting : 'Connected. Nobody else is here right now; changes are kept and sent when they are.',
       together: Live.waiting ? 'Others are here, but nobody has the script open yet.' : 'Live. Changes arrive as they are typed.', unreached: 'Cannot reach any of the servers that introduce your browsers. Your network may block them. Still trying.', offline: 'You are offline. Keep writing; changes are sent when you are back.',
       blocked: link.trouble === 'key' ? Live.waiting ? 'This invite link does not fit the script. Part of it may be missing. Ask for the link again.' : 'Someone tried to join with a link that does not match. Send the invite again.' : 'Found someone, but the two networks will not connect directly. Try another network or a phone hotspot, or use a shared folder.'
-    }[link.state]);
-  }
+    }[box && box.state === 'ok' && link.trouble !== 'key' ? 'alone' : link.state]);
+    if (box && box.state === 'unreached') out.push('The mailbox cannot be reached right now, so changes only go to people who are here at the same time. Still trying.');
+  } else if (box) out.push({ connecting: 'Connecting…', ok: 'It arrives when someone who has it opens it.', offline: 'You are offline. Keep writing; changes are sent when you are back.', unreached: 'The mailbox cannot be reached right now. Keep writing; changes are sent when it can.', full: '' }[box.state]);
   if (folder) {
     out.push({
       connecting: 'Reading the folder…', ok: 'Saving to ' + folder.name + '. Others get it when your sync app copies it.',
@@ -855,13 +920,19 @@ function liveStatus() {
   } else if (Live.info && Live.info.folder) out.push('Choose the shared folder again to reconnect it.');
   return out.join(' ');
 }
+function lastEdits() {
+  const out = new Map();
+  Live.session.places().forEach((_, id) => { const by = Live.session.signed(id); if (by && by.at > (out.get(by.id) || 0)) out.set(by.id, by.at); });
+  return out;
+}
 const initial = (name) => (Array.from(String(name).trim())[0] || '?').toUpperCase();
 function drawLive() {
   const on = !!Live.info;
   const people = on ? writers() : [];
   const folder = transport('folder');
   const link = transport('link');
-  const bad = Live.status === 'broken' || Live.status === 'elsewhere' || (folder && /ask|missing/.test(folder.state)) || (link && /blocked|unreached/.test(link.state) && !folder);
+  const box = transport('box');
+  const bad = Live.status === 'broken' || Live.status === 'elsewhere' || (folder && /ask|missing/.test(folder.state)) || (link && /blocked|unreached/.test(link.state) && !folder && !(box && box.state === 'ok')) || (box && box.state === 'full');
   const here = people.filter((p) => p.here);
   document.body.toggleAttribute('data-live', on);
   document.body.toggleAttribute('data-live-wait', Live.waiting);
@@ -987,9 +1058,11 @@ function copyInvite() {
     say('Copy the link from the box and send it to your co-writer.');
   });
 }
-const LIVE_FACTS = '<details class="facts"><summary>How it works, and who can see what</summary>' +
+const CHECK_BTN = '<button type="button" class="btn" data-live="check">' + icon('check') + 'Check the connection</button>';
+const liveFacts = () => '<details class="facts"><summary>How it works, and who can see what</summary>' +
   '<p>Everyone has the whole script in their own browser. Changes merge word by word, so two people can work on the same line, and nothing is lost if one of you was offline. If someone deletes a line you are writing in, the line stays.</p>' +
-  '<p><strong>Invite link:</strong> the script goes straight from browser to browser, encrypted. Public relay servers only introduce the browsers, and your co-writers’ computers can see your IP address, as with a video call. Some office and school networks block direct connections. Anyone with the link can read and change the script, so send it privately.</p>' +
+  '<p><strong>Invite link:</strong> the script goes straight from browser to browser, encrypted. Public relay servers only introduce the browsers, and your co-writers’ computers can see your IP address, as with a video call. ' + (boxUrl() ? '' : 'Some office and school networks block direct connections. ') + 'Anyone with the link can read and change the script, so send it privately.</p>' +
+  (boxUrl() ? '<p><strong>Mailbox:</strong> your browser scrambles each change and leaves it in a mailbox on the internet, so co-writers get it even when you are away, and on networks that block direct connections. The key is only in the invite link: whoever runs the mailbox can see that something was sent, when, how much and from which address, but not the script or your names. A mailbox nobody opens for 90 days is emptied. Your own copy always stays here.</p>' : '') +
   '<p><strong>Shared folder:</strong> each writer saves one small file there. Whoever can open the folder can read the script. Courius never signs in to your Google Drive or Dropbox; it only uses the folder on this computer.</p></details>';
 
 function openLive() {
@@ -1004,13 +1077,14 @@ function fillLive() {
     root.dataset.kind = kind;
     root.innerHTML = kind === 'off'
       ? '<p>Two or more people, one script. Free, with no accounts. Everyone keeps their own copy.</p>' +
-        '<div class="ways"><button type="button" class="start" data-live="link"' + (CAN_LINK ? '' : ' disabled') + '>' + icon('link') + '<strong>Invite with a link</strong><span>' + (CAN_LINK ? 'See each other type. You need to have the script open at the same time.' : 'This browser cannot connect directly to others.') + '</span></button>' +
+        '<div class="ways"><button type="button" class="start" data-live="link"' + (CAN_LINK || boxUrl() ? '' : ' disabled') + '>' + icon('link') + '<strong>Invite with a link</strong><span>' + (boxUrl() ? 'See each other type, or write at different times.' : CAN_LINK ? 'See each other type. You need to have the script open at the same time.' : 'This browser cannot connect directly to others.') + '</span></button>' +
         '<button type="button" class="start" data-live="folder"' + (CAN_FOLDER ? '' : ' disabled') + '>' + icon('folder') + '<strong>Use a shared folder</strong><span>' + (CAN_FOLDER ? 'Google Drive, Dropbox, iCloud or OneDrive on this computer. Works even when you are never online together.' : 'Needs Chrome or Edge on a computer.') + '</span></button></div>' +
         '<h3>Join someone</h3><form class="join" id="live-join"><input class="field" id="live-paste" placeholder="Paste the invite link" aria-label="Invite link" autocomplete="off"><button type="submit" class="btn">Join</button></form>' +
-        (CAN_FOLDER ? '<button type="button" class="btn" data-live="join-folder">' + icon('folder') + 'Join from a shared folder</button>' : '') + LIVE_FACTS
+        (CAN_FOLDER ? '<button type="button" class="btn" data-live="join-folder">' + icon('folder') + 'Join from a shared folder</button>' : '') + CHECK_BTN + liveFacts()
       : '<p id="live-state" role="status"></p><ul class="rows" id="live-people"></ul>' +
         '<div id="live-invite"><h3>Invite</h3><div class="join"><input class="field" id="live-link" readonly aria-label="Invite link"><button type="button" class="btn primary" data-live="copy">' + icon('copy') + 'Copy link</button></div></div>' +
-        '<div class="stack" id="live-more"></div>' + LIVE_FACTS + '<div class="stack"><button type="button" class="btn danger" data-live="stop">Stop writing together</button></div>';
+        (boxUrl() ? '<label class="check" id="live-box"><input type="checkbox"> Keep changes in the mailbox, scrambled, for people who are not here</label>' : '') +
+        '<div class="stack" id="live-more"></div>' + CHECK_BTN + liveFacts() + '<div class="stack"><button type="button" class="btn danger" data-live="stop">Stop writing together</button></div>';
     const join = root.querySelector('#live-join');
     if (join) join.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1019,18 +1093,27 @@ function fillLive() {
       SHEET.close();
       answerInvite({ id: m[1], key: m[2] });
     });
+    const box = root.querySelector('#live-box input');
+    if (box) box.addEventListener('change', () => { useBox(box.checked); liveChanged(); });
   }
   if (kind === 'off') return;
+  const boxed = $('live-box');
+  if (boxed) { boxed.hidden = !Live.info.link || Live.waiting; boxed.firstElementChild.checked = Live.info.box !== false; }
   $('live-state').textContent = liveStatus();
   const mine = '<li><span class="face" style="background:var(--muted)">' + escapeHtml(initial(me().name)) + '</span><div class="row-main"><strong>' + escapeHtml(me().name) + '</strong><span>You</span></div><button type="button" class="btn small" data-live="rename">Change name</button></li>';
   const list = writers().map((p) => '<li><span class="face" style="background:' + p.color + '">' + escapeHtml(initial(p.name)) + '</span><div class="row-main"><strong>' + escapeHtml(p.name) + '</strong><span>' + (p.here ? 'Here now' : 'Last change ' + escapeHtml(ago(p.at))) + '</span></div>' + (p.here && p.caret ? '<button type="button" class="btn small" data-live-go="' + escapeHtml(p.id) + '">Go to them</button>' : '') + '</li>').join('');
+  // Co-writers who are away, from the changes they left behind.
+  const near = new Set(writers().map((p) => p.id).concat(me().id));
+  const away = Live.session && !Live.waiting ? Array.from(Live.session.people()).filter(([id]) => !near.has(id)) : [];
+  const last = away.length ? lastEdits() : null;
+  const rest = away.sort((a, b) => (last.get(b[0]) || 0) - (last.get(a[0]) || 0)).slice(0, 20).map(([id, name]) => '<li><span class="face" style="background:var(--muted)">' + escapeHtml(initial(name)) + '</span><div class="row-main"><strong>' + escapeHtml(name) + '</strong><span>' + (last.get(id) ? 'Last change ' + escapeHtml(ago(last.get(id))) : 'Not here now') + '</span></div></li>').join('');
   const people = $('live-people');
-  if (people.dataset.html !== mine + list) keepFocus(people, () => { people.innerHTML = mine + list; people.dataset.html = mine + list; });
+  if (people.dataset.html !== mine + list + rest) keepFocus(people, () => { people.innerHTML = mine + list + rest; people.dataset.html = mine + list + rest; });
   $('live-invite').hidden = !Live.info.link || Live.waiting;
   $('live-link').value = inviteLink(Live.info);
   const folder = transport('folder');
-  const more = (!Live.info.link ? [['link', 'link', 'Also invite with a link']] : []).concat(
-    !CAN_FOLDER || Live.waiting ? [] : folder && folder.state === 'ask' ? [['folder-ask', 'folder', 'Reconnect ' + folder.name]] : [['folder', 'folder', folder && folder.state !== 'missing' ? 'Use a different folder' : Live.info.folder ? 'Choose the shared folder again' : 'Also use a shared folder, for when you are not online together']]);
+  const more = (Live.waiting ? [] : [['changes', 'history', 'See who changed what']]).concat(!Live.info.link ? [['link', 'link', 'Also invite with a link']] : []).concat(
+    !CAN_FOLDER || Live.waiting ? [] : folder && folder.state === 'ask' ? [['folder-ask', 'folder', 'Reconnect ' + folder.name]] : [['folder', 'folder', folder && folder.state !== 'missing' ? 'Use a different folder' : Live.info.folder ? 'Choose the shared folder again' : mayBox(Live.info) ? 'Also use a shared folder' : 'Also use a shared folder, for when you are not online together']]);
   const html = more.map(([act, ic, label]) => '<button type="button" class="btn' + (act === 'folder-ask' ? ' primary' : '') + '" data-live="' + act + '">' + icon(ic) + escapeHtml(label) + '</button>').join('');
   if ($('live-more').dataset.html !== html) { $('live-more').innerHTML = html; $('live-more').dataset.html = html; }
 }
@@ -1044,11 +1127,13 @@ SHEET.addEventListener('click', async (e) => {
   if (act === 'folder') { SHEET.close(); shareByFolder(); }
   if (act === 'join-folder') { SHEET.close(); joinByFolder(); }
   if (act === 'copy') copyInvite();
+  if (act === 'changes') WTChanges.show();
+  if (act === 'check') WTCheck.show();
   if (act === 'stop') { SHEET.close(); stopLive(); }
   if (act === 'folder-ask') { const f = transport('folder'); if (f && await f.ask().catch(() => false)) say('Reconnected', 'success'); }
   if (act === 'rename') {
     const name = await ask({ title: 'Your name', value: prefs.coName, ok: 'Save' });
-    if (name && String(name).trim()) { setPref('coName', String(name).trim().slice(0, 40)); Live.links.forEach((t) => t.wave()); }
+    if (name && String(name).trim()) { setPref('coName', String(name).trim().slice(0, 40)); signIn(); Live.links.forEach((t) => t.wave()); }
     openLive();
   }
 });
@@ -1059,6 +1144,8 @@ ACTIONS.live = async () => {
   openLive();
 };
 ACTIONS['live-cancel'] = stopLive;
+ACTIONS.changes = () => WTChanges.show();
+ACTIONS['away-ok'] = () => WTChanges.seen();
 ACTIONS['live-here'] = () => { if (tabs && Live.info) tabs.postMessage({ give: Live.info.id }); };
 window.addEventListener('pagehide', () => { if (Live.session && !Live.waiting) Live.links.forEach((t) => { if (t.kind === 'folder' && t.now) t.now(); }); });
 drawLive();
