@@ -8,6 +8,14 @@ Every script has its own box. The box's name and the key that locks its contents
 
 Anyone with the invite link can read and write the box. A box nobody opens for 90 days is emptied. Every writer keeps a full copy in their own browser, so an empty box fills again the next time one of them opens the script.
 
+## View-only links
+
+A view-only link uses a second kind of box, at `/show/`. It holds one thing: how the script looks right now, scrambled with a key that is part of the link. Co-writers never read from it, so nothing in it can reach the script.
+
+Only co-writers can write to it. The box's name is a print (SHA-256) of a secret worked out from the invite key. Whoever sends the secret may write; from everybody else the mailbox takes nothing. The link holds the name and the reading key, and neither leads back to the secret or the invite. Up to 200 people can read at once, and co-writers always get in.
+
+Turning the link off empties the box and sends the readers away. Someone who was reading may of course have kept a copy.
+
 ## Setting it up
 
 It runs at `https://dadskeleton.com/courius/mailbox` since 23 December 2026. To set it up again, or somewhere else:

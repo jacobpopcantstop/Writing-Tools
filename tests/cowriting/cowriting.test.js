@@ -3,6 +3,8 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const WebSocket = require('ws');
+const jsQR = require('jsqr');
+const { PNG } = require('pngjs');
 const { start } = require('./setup.js');
 
 let world;
@@ -145,14 +147,14 @@ test('home: someone new is told where older scripts are, once', async () => {
 // ----- The mailbox by itself -----
 
 function visit(o = {}) {
-  const to = world.mailbox.replace('http', 'ws') + '/box/' + (o.box || crypto.randomBytes(32).toString('base64url')) + '?after=' + (o.after || 0) + '&epoch=' + (o.epoch || '');
+  const to = world.mailbox.replace('http', 'ws') + (o.path || '/box/' + (o.box || crypto.randomBytes(32).toString('base64url'))) + '?after=' + (o.after || 0) + '&epoch=' + (o.epoch || '');
   return new Promise((done) => {
     const ws = new WebSocket(to, { origin: o.origin || world.site });
     const v = { ws, notes: [], data: [], closed: null, last: (t) => v.notes.filter((n) => n.t === t).pop() };
     ws.on('message', (d, binary) => {
       if (binary) { v.data.push(d); return; }
       v.notes.push(JSON.parse(d));
-      if (v.last('ready')) done(v);
+      if (v.last('ready') || v.last('full')) done(v);
     });
     ws.on('close', (code) => { v.closed = code; done(v); });
     ws.on('unexpected-response', (_, r) => { v.closed = r.statusCode; done(v); });
@@ -197,6 +199,213 @@ test('mailbox: refuses other sites, floods and crowds', async () => {
   const crowd = await Promise.all(Array.from({ length: 30 }, () => visit({ box })));
   assert.equal(crowd.filter((v) => v.closed === null).length, 24);
   crowd.forEach((v) => v.ws.close());
+});
+
+// ----- View-only links -----
+
+// Has been told goodbye. The connection itself takes a while to be cleared away.
+const ended = (v) => v.ws.readyState > 1;
+const shown = (v) => v.data.map((d) => d.subarray(d[0] === 2 ? 13 : 5).toString());
+const show = (kind, text) => Buffer.concat([kind === 5 ? Buffer.from([5, 0, 0, 0, 1]) : Buffer.from([kind]), Buffer.from(text || '')]);
+
+test('view-only mailbox: readers only listen, whatever they send', async () => {
+  const secret = crypto.randomBytes(32);
+  const name = crypto.createHash('sha256').update(secret).digest('base64url');
+  const at = { path: '/show/' + name };
+  const reader = await visit(at);
+  assert.equal(reader.last('ready').seq, 0);
+  const writer = await visit(at);
+  writer.ws.send(show(5, 'too early'));
+  writer.ws.send(Buffer.concat([Buffer.from([9]), secret]));
+  await until(() => writer.last('readers'));
+  assert.equal(writer.last('readers').n, 1);
+  writer.ws.send(show(5, 'page one'));
+  writer.ws.send(show(6, 'page one, typing'));
+  await until(() => shown(reader).length >= 2);
+  assert.deepEqual(shown(reader), ['page one', 'page one, typing']);
+
+  // Someone with the link and their own program.
+  const thief = await visit(at);
+  assert.deepEqual(shown(thief), ['page one']);
+  for (const m of [show(5, 'forged'), show(6, 'forged'), show(7), live('forged'), keep(1, 'forged'), pack(1, 'forged'), Buffer.concat([Buffer.from([9]), crypto.randomBytes(32)]), Buffer.concat([Buffer.from([9]), Buffer.from(name.slice(0, 32))]), Buffer.from([9]), show(5, 'forged'), show(7)]) thief.ws.send(m);
+  await wait(400);
+  assert.deepEqual(shown(reader), ['page one', 'page one, typing']);
+  assert.deepEqual(shown(writer), []);
+  assert.deepEqual(shown(await visit(at)), ['page one']);
+  // The same name among the ordinary boxes is another box, and an empty one.
+  assert.deepEqual(shown(await visit({ box: name })), []);
+  assert.equal((await visit({ path: at.path, origin: 'https://example.com' })).closed, 403);
+
+  writer.ws.send(show(7));
+  await until(() => ended(reader) && ended(thief));
+  assert.ok(ended(reader) && ended(thief));
+  assert.ok(reader.last('off'));
+  assert.equal((await visit(at)).last('ready').seq, 0);
+});
+
+test('view-only mailbox: a crowd of readers cannot lock the co-writers out', async () => {
+  const secret = crypto.randomBytes(32);
+  const at = { path: '/show/' + crypto.createHash('sha256').update(secret).digest('base64url') };
+  const key = Buffer.concat([Buffer.from([9]), secret]);
+  const first = await visit(at);
+  first.ws.send(key);
+  await until(() => first.last('writer'));
+  first.ws.send(show(5, 'page one'));
+  await until(() => first.last('ack'));
+  const crowd = [];
+  for (let i = 0; i < 7; i += 1) crowd.push(...await Promise.all(Array.from({ length: 33 }, () => visit(at))));
+  const refused = crowd.filter((v) => v.last('full'));
+  assert.equal(crowd.filter((v) => v.last('ready')).length, 200);
+  assert.equal(refused.length, 31);
+  await until(() => refused.filter(ended).length >= 23);
+  assert.equal(refused.filter((v) => !ended(v)).length, 8);
+  first.ws.send(show(6, 'typing'));
+  await until(() => shown(crowd[0]).length >= 2);
+  refused.forEach((v) => assert.deepEqual(shown(v), []));
+  const second = await visit(at);
+  assert.ok(second.last('full'));
+  second.ws.send(key);
+  await until(() => second.last('writer'));
+  assert.deepEqual(shown(second), ['page one']);
+  second.ws.send(show(7));
+  await until(() => crowd.every(ended));
+  assert.ok(crowd.every(ended));
+  assert.equal((await visit(at)).last('ready').seq, 0);
+  [first, second].forEach((v) => v.ws.close());
+});
+
+const readCode = async (page, selector) => {
+  const png = PNG.sync.read(await page.locator(selector).screenshot());
+  const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+  return code && code.data;
+};
+async function reads(link) {
+  const context = await world.browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+  await context.addInitScript((url) => localStorage.setItem('writingtools_courius_prefs_v1', JSON.stringify({ liveMailbox: url })), world.mailbox);
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  page.on('pageerror', (e) => world.errors.push('reader: ' + e.message));
+  await page.goto(link);
+  return { context, page, has: (t) => page.waitForFunction((t) => document.getElementById('page').textContent.toLowerCase().includes(t.toLowerCase()), t), text: () => page.textContent('#page'), note: () => page.textContent('#view-note h2'), state: () => page.textContent('#view-state') };
+}
+
+test('a view-only link: read along, by the buttons', async () => {
+  // Somebody new, with no name yet: showing a script asks for none.
+  const maya = await world.person('');
+  await maya.page.evaluate(() => { openExample(); setDocSettings({ sceneNumbers: true }); const b = getFlatBlocks()[1]; b.setAttribute('data-note', 'PRIVATE NOTE'); contentChanged('edit'); });
+  await maya.page.click('#live-btn');
+  await maya.page.click('[data-live="read"]');
+  await maya.page.waitForFunction(() => (document.getElementById('view-link') || {}).value);
+  const link = await maya.page.inputValue('#view-link');
+  const invite = await maya.page.inputValue('#live-link');
+  // The link that lets people change the script must not be the one that catches the eye.
+  const bright = (p) => p.page.evaluate(() => [Array.from(document.querySelectorAll('#live-panel .btn.primary'), (b) => b.dataset.live).join(), document.getElementById('live-view').nextElementSibling === document.getElementById('live-invite'), document.getElementById('live-warn').hidden]);
+  assert.deepEqual(await bright(maya), ['view-copy', true, false]);
+  assert.match(link, /\/courius\/View\.html#[\w-]{43}\/[\w-]{22}$/);
+  invite.split('#live/')[1].split('/').forEach((part) => assert.ok(!link.includes(part)));
+
+  await maya.page.click('[data-live="view-qr"]');
+  await maya.page.waitForSelector('#live-qr svg');
+  assert.equal(await readCode(maya.page, '#live-qr svg'), link);
+  await maya.page.click('[data-live="qr"]');
+  await maya.page.waitForFunction((l) => (document.getElementById('live-qr') || { dataset: {} }).dataset.link === l, invite);
+  assert.equal(await readCode(maya.page, '#live-qr svg'), invite);
+  await maya.page.click('[data-live="qr"]');
+  assert.equal(await maya.page.locator('#live-qr').count(), 0);
+
+  const rita = await reads(link);
+  await rita.has('Courius');
+  const lines = await maya.page.evaluate(() => getFlatBlocks().map((b) => b.className + ':' + getPureText(b)));
+  assert.deepEqual(await rita.page.evaluate(() => Array.from(document.querySelectorAll('#page > div:not(.dual-dialogue, .title-page-container), .dual-col > div'), (n) => n.className + ':' + n.textContent)), lines);
+  assert.ok(await rita.page.evaluate(() => document.querySelector('.scene-heading').dataset.sn));
+  assert.match(await rita.state(), /Live/);
+  assert.equal(await rita.page.evaluate(() => document.querySelectorAll('[contenteditable], input, textarea').length), 0);
+  // Not just hidden: it never came.
+  assert.ok(!(await rita.page.content()).includes('PRIVATE'));
+  await maya.page.waitForFunction(() => /One person is reading/.test(document.getElementById('view-state').textContent));
+  await maya.page.click('#sheet [data-close]');
+
+  // Typed here goes out at once; from a co-writer, who shows it too, later.
+  const whose = (p) => p.page.evaluate(() => { const touch = Live.view.touch; window.whose = []; Live.view.touch = (mine) => { window.whose.push(mine); touch(mine); }; });
+  await whose(maya);
+  await maya.type(1, ' Read this.');
+  await rita.has('Read this.');
+  assert.ok(await maya.page.evaluate(() => window.whose.length && window.whose.every((m) => m === true)));
+
+  // A co-writer keeps the readers up to date when Maya is gone.
+  const jo = await world.person('Jo');
+  await jo.join(invite);
+  await jo.page.waitForFunction(() => Live.view && Live.view.state === 'ok');
+  assert.equal(await jo.page.evaluate(() => viewLink()), link);
+  await maya.page.click('#live-btn');
+  await maya.page.waitForFunction(() => document.querySelector('#live-people').textContent.includes('Jo'));
+  assert.deepEqual(await bright(maya), ['copy', false, false]);
+  await maya.page.click('#sheet [data-close]');
+  await maya.stored();
+  await maya.leave();
+  await jo.page.waitForFunction(() => !writers().some((w) => w.here));
+  await whose(jo);
+  await jo.type(2, ' From Jo.');
+  await rita.has('From Jo.');
+
+  // Another script on the same screen is none of the reader's business.
+  await jo.page.evaluate(() => { addDoc('Other', '<div class="action">TOTALLY DIFFERENT</div>', {}, false); });
+  await jo.page.waitForFunction(() => /TOTALLY/.test(EDITOR.textContent));
+  await jo.page.keyboard.type('MORE OF IT');
+  await wait(3500);
+  assert.ok(!/TOTALLY|MORE OF IT/.test(await rita.text()));
+  const late = await reads(link);
+  await late.has('From Jo.');
+  assert.ok(!/TOTALLY|MORE OF IT/.test(await late.text()));
+
+  // Off means off: for those who are reading, and for the link itself.
+  await maya.open();
+  await maya.page.waitForFunction(() => Live.view && Live.view.state === 'ok');
+  await maya.page.click('#live-btn');
+  await maya.page.click('[data-live="view-off"]');
+  await rita.page.waitForFunction(() => /turned off/.test(document.querySelector('#view-note h2').textContent));
+  assert.equal(await rita.text(), '');
+  await maya.page.waitForFunction(() => !localStorage.getItem(VIEW_OFF));
+  await maya.page.click('#sheet [data-close]');
+  await maya.type(1, ' After.');
+  await maya.has('After.');
+  await wait(400);
+  const again = await reads(link);
+  await again.page.waitForFunction(() => /Nothing to read/.test(document.querySelector('#view-note h2').textContent));
+  await maya.page.evaluate(() => { openLive(); useView(true); fillLive(); });
+  await maya.page.waitForFunction((l) => { const v = document.getElementById('view-link'); return v && v.value && v.value !== l; }, link);
+  const fresh = await reads(await maya.page.inputValue('#view-link'));
+  await fresh.has('After.');
+  await Promise.all([rita, late, again, fresh, maya, jo].map((p) => p.context.close()));
+});
+
+test('a view-only link ends with the script it belongs to, even offline', async () => {
+  const sam = await world.person('Sam');
+  await sam.share();
+  await sam.stored();
+  await sam.page.evaluate(() => useView(true));
+  await sam.page.waitForFunction(() => Live.view && Live.view.state === 'ok' && viewLink());
+  const link = await sam.page.evaluate(() => viewLink());
+  const one = await reads(link);
+  await one.has('Courius');
+  await sam.context.setOffline(true);
+  await sam.page.evaluate(() => { const id = getActiveDocId(); setTimeout(() => deleteScript(id), 0); });
+  await sam.page.click('#sheet .sheet-foot [type="submit"]');
+  await sam.page.waitForFunction(() => !Live.info && localStorage.getItem(VIEW_OFF));
+  await sam.context.setOffline(false);
+  await one.page.waitForFunction(() => /turned off/.test(document.querySelector('#view-note h2').textContent), null, { timeout: 20000 });
+  await sam.page.waitForFunction(() => !localStorage.getItem(VIEW_OFF));
+  await Promise.all([sam, one].map((p) => p.context.close()));
+});
+
+test('an empty page takes the cursor wherever it is tapped', async () => {
+  const tim = await world.person('Tim', { phone: true });
+  const spot = await tim.page.evaluate(() => { const r = document.querySelector('#welcome p').getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; });
+  await tim.page.touchscreen.tap(...spot);
+  await tim.page.waitForFunction(() => document.activeElement === EDITOR);
+  await tim.page.keyboard.type('INT. TRAIN');
+  await tim.has('INT. TRAIN');
+  await tim.context.close();
 });
 
 // ----- People -----

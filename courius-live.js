@@ -11,7 +11,7 @@
 const Live = {
   session: null, docId: '', info: null, waiting: false, links: [], status: '', release: null,
   change: null, queue: [], drainTimer: 0, composing: false, heldSince: 0, applying: false,
-  unsaved: [], tail: [], commitTimer: 0, caretBefore: null, others: [], box: null
+  unsaved: [], tail: [], commitTimer: 0, caretBefore: null, others: [], box: null, view: null
 };
 const LIVE_BTN = $('live-btn');
 const LIVE_LAYER = $('live-layer');
@@ -349,6 +349,7 @@ function drainLive() {
   if (Live.waiting) { if (!Live.session.empty()) welcomeIn(); return; }
   syncName();
   syncBox();
+  syncView();
   if (!Live.change) return;
   const change = Live.change;
   Live.change = null;
@@ -429,6 +430,7 @@ function useBox(on) {
   if (!Live.session || Live.waiting) return;
   Live.session.push({ meta: { box: on ? 'on' : 'off' } }, { seed: true });
   setLiveInfo(Live.docId, { box: on ? undefined : false });
+  if (!on && Live.session.view()) useView(false);
   const box = transport('box');
   if (!on && box) { box.close(); stopTransport('box'); Live.box = null; }
   if (on && !box) startBox(true);
@@ -436,6 +438,101 @@ function useBox(on) {
 }
 const boxUrl = () => (typeof prefs.liveMailbox === 'string' ? prefs.liveMailbox : COURIUS_MAILBOX);
 const mayBox = (info) => !!(info && info.link && info.key && info.box !== false && boxUrl());
+
+// ===== The view-only link =====
+// See courius-view.js. The link is one decision for the whole script: `view`
+// in the shared script is what it is made with, and every co-writer who has
+// the script open shows it to the readers.
+
+const VIEW_OFF = 'writingtools_courius_view_off';
+// Made from the shared script itself, never from what is on screen, so that a
+// link can only ever show the script it was made for.
+function viewLook(session, docId) {
+  if (Live.session !== session || Live.waiting) return null;
+  const els = [];
+  let pair = 0;
+  let was = '';
+  let skipping = false;
+  session.list().forEach((id) => {
+    const l = session.read(id);
+    const has = (name) => l.attrs[name] !== undefined;
+    const el = { type: l.type, text: l.runs.map((r) => r.text).join(''), num: l.attrs['data-num'] };
+    if (l.runs.some((r) => r.b || r.i || r.u)) el.runs = l.runs;
+    if (has('data-omit')) { el.omit = true; el.text = 'OMITTED'; }
+    if (has('data-brk')) el.pageBreak = true;
+    if (has('data-lp')) el.lock = { label: l.attrs['data-lp'], offset: Number(l.attrs['data-lo']) || 0 };
+    if (l.dual) {
+      if (skipping) return;
+      const at = l.dual.split(':');
+      if (at[0] !== was) { was = at[0]; pair += 1; }
+      el.dual = pair;
+      el.side = Number(at[1]) || 0;
+    } else {
+      was = '';
+      if (l.type === 'scene-heading' || l.type === 'act') skipping = !!el.omit;
+      else if (skipping) return;
+    }
+    els.push(el);
+  });
+  const title = session.title();
+  const doc = getDocs().find((d) => d.id === docId) || {};
+  return WTView.snapshot(els, Object.assign({}, DEFAULT_DOC_SETTINGS, session.settings(), { name: doc.name, title: title.on ? title : null }));
+}
+function syncView() {
+  const able = !!Live.session && !Live.waiting && mayBox(Live.info);
+  const salt = able ? Live.session.view() : '';
+  if (Live.view && Live.view.salt !== salt) { Live.view.stop(true); Live.view = null; }
+  if (!Live.session || Live.waiting) return;
+  // Kept beside the script, for when it is deleted without being opened.
+  const alone = !Array.from(Live.session.people().keys()).some((id) => id !== me().id);
+  if ((Live.info.view || '') !== salt || (salt && !!Live.info.viewAlone !== alone)) setLiveInfo(Live.docId, { view: salt || undefined, viewAlone: (salt && alone) || undefined });
+  const box = transport('box');
+  // Not before this copy has caught up: a co-writer may have turned it off.
+  if (!salt || Live.view || !box || box.state !== 'ok') return;
+  const session = Live.session;
+  const docId = Live.docId;
+  Live.view = WTView.publisher({ url: boxUrl(), id: Live.info.id, key: Live.info.key, salt: salt, look: () => viewLook(session, docId), changed: () => { if (SHEET.open && SHEET.querySelector('#live-view')) fillLive(); } });
+  Live.view.start().catch(() => {});
+}
+function useView(on) {
+  if (!Live.session || Live.waiting) return;
+  const salt = Live.session.view();
+  if (!!salt === on) return;
+  Live.session.push({ meta: { view: on ? WTSync.newId() + WTSync.newId() : '' } }, { seed: true });
+  syncView();
+  if (salt) closeView(Live.info, salt);
+  scheduleSave();
+}
+// The script must really be gone from the mailbox, even if there is no
+// connection at the moment, so what is still to be emptied is written down.
+function closeView(info, salt) {
+  if (!boxUrl() || !info || !info.key || !salt) return;
+  safeSet(VIEW_OFF, JSON.stringify(readJson(VIEW_OFF, []).concat([{ id: info.id, key: info.key, salt: salt }]).slice(-50)));
+  closeViews();
+}
+let closingViews = null;
+function closeViews() {
+  if (closingViews || !boxUrl()) return closingViews;
+  closingViews = (async () => {
+    for (const v of readJson(VIEW_OFF, [])) {
+      const done = await WTView.close({ url: boxUrl(), id: v.id, key: v.key, salt: v.salt }).catch(() => false);
+      if (done) safeSet(VIEW_OFF, JSON.stringify(readJson(VIEW_OFF, []).filter((x) => x.salt !== v.salt)));
+    }
+  })().finally(() => {
+    closingViews = null;
+    if (!readJson(VIEW_OFF, []).length) localStorage.removeItem(VIEW_OFF); else setTimeout(closeViews, 60000);
+  });
+  return closingViews;
+}
+window.addEventListener('online', closeViews);
+setTimeout(() => { if (localStorage.getItem(VIEW_OFF)) closeViews(); }, 4000);
+// Leaving a shared script for good. If nobody else writes in it, nobody could
+// ever turn the link off, so it goes too.
+function leaveView(info) {
+  if (!info.view || !info.viewAlone) return;
+  if (Live.view && Live.view.salt === info.view) { Live.view.stop(true); Live.view = null; }
+  closeView(info, info.view);
+}
 
 // ===== Saving the shared script =====
 
@@ -491,6 +588,8 @@ function makeSession() {
   s.onUpdate((update, from) => {
     Live.unsaved.push(update);
     WTChanges.soon();
+    // Only what came by a connection has a kind; typing and undo do not.
+    if (Live.view) Live.view.touch(!(from && from.kind));
     if (Live.box && !transport('box')) Live.box.clean = false;
     Live.links.forEach((t) => { if (t !== from) t.send(update, from); });
   });
@@ -532,6 +631,7 @@ function shareCaret() {
 }
 
 function detachLive() {
+  if (Live.view) { Live.view.stop(); Live.view = null; }
   if (Live.session) {
     WTChanges.end();
     if (Live.unsaved.length || Live.tail.length) commitLive();
@@ -785,6 +885,15 @@ function sayNoLink() {
   if (Live.status === 'elsewhere') say('This script is open in another tab. Invite people from there.', 'error');
   else say(Live.status === 'broken' ? 'No invite link yet: part of Courius did not load. Check your connection and try again.' : 'The invite link is not ready yet. Try again in a moment.', 'error');
 }
+// Only to show it: a shared script with a view-only link.
+async function shareToRead() {
+  say('Making your view-only link…');
+  if (!(await shareScript({ link: true, toRead: true }))) { sayNoLink(); return; }
+  if (!transport('link') && CAN_LINK) startLink();
+  startBox();
+  useView(true);
+  openLive();
+}
 async function shareByFolder() {
   let dir;
   try { dir = await window.showDirectoryPicker({ id: 'courius-together', mode: 'readwrite' }); } catch (_) { return; }
@@ -859,9 +968,11 @@ async function answerInvite(info) {
 async function stopLive() {
   if (!Live.info) return;
   const waiting = Live.waiting;
-  if (!waiting && !(await ask({ title: 'Stop writing together?', text: 'You keep the script as it is now, and so does everyone else. Changes stop going back and forth. You can review each other’s versions later.', ok: 'Stop' }))) return;
+  if (!waiting && !(await ask({ title: 'Stop writing together?', text: 'You keep the script as it is now, and so does everyone else. Changes stop going back and forth. You can review each other’s versions later.' + (!Live.info.view ? '' : Live.info.viewAlone ? ' The view-only link stops working.' : ' The view-only link stays on for your co-writers. To end it, turn it off first.'), ok: 'Stop' }))) return;
   const docId = Live.docId || getActiveDocId();
   if (!waiting) saveNow('live');
+  leaveView(Live.info);
+  if (Live.view) { Live.view.stop(); Live.view = null; }
   Live.links.forEach((t) => t.stop());
   Live.links = [];
   setLiveInfo(docId, null);
@@ -969,6 +1080,7 @@ function liveChanged(what) {
     was.filter((w) => !now.some((p) => p.id === w.id)).forEach((w) => announce(w.name + ' left'));
     Live.others = now;
   }
+  syncView();
   drawLive();
   drawCarets();
 }
@@ -1059,26 +1171,64 @@ selectionListeners.push((block) => {
 const CAN_SEND = typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
 // By itself right after the link is made. Phones only allow copying on a tap,
 // and the link took a moment, so there it may not work.
-function copyInvite(byItself) {
-  if (!Live.info) return;
-  const done = () => say('Invite link copied. Send it to your co-writer.', 'success');
-  const copied = navigator.clipboard ? navigator.clipboard.writeText(inviteLink(Live.info)) : Promise.reject(new Error('no clipboard'));
-  copied.then(done, () => {
+function copyInvite(byItself) { if (Live.info) copyLink(inviteLink(Live.info), 'live-link', 'Invite link copied. Send it to your co-writer.', byItself); }
+function copyLink(link, fieldId, done, byItself) {
+  if (!link) return;
+  const copied = navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject(new Error('no clipboard'));
+  copied.then(() => say(done, 'success'), () => {
     if (byItself && CAN_SEND) { say('Your invite link is ready to send.', 'success'); return; }
-    const field = $('live-link');
+    const field = $(fieldId);
     if (field) { field.focus(); field.setSelectionRange(0, field.value.length); }
-    say('Copy the link from the box and send it to your co-writer.');
+    say('Copy the link from the box and send it.');
   });
 }
-function sendInvite() {
-  if (!Live.info) return;
-  navigator.share({ title: 'Write with me in Courius', url: inviteLink(Live.info) }).catch((err) => { if (!err || err.name !== 'AbortError') copyInvite(); });
+function sendLink(title, link, orElse) {
+  if (link) navigator.share({ title: title, url: link }).catch((err) => { if (!err || err.name !== 'AbortError') orElse(); });
 }
+const sendInvite = () => { if (Live.info) sendLink('Write with me in Courius', inviteLink(Live.info), copyInvite); };
+const viewLink = () => (Live.view && Live.view.link) || '';
+const copyView = () => copyLink(viewLink(), 'view-link', 'View-only link copied.');
+
+// A picture of a link, for a phone's camera. It is drawn here: the link holds
+// the key to the script, so it must not go to a website that makes codes.
+async function showQr(button, link, caption) {
+  const open = button.getAttribute('aria-expanded') === 'true';
+  const old = $('live-qr');
+  if (old) old.remove();
+  SHEET.querySelectorAll('.qr-btn').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  if (open || !link) return;
+  try { await loadScript('vendor/qrcode/qrcode.min.js'); } catch (_) { say('The QR code did not load. Check your connection and try again.', 'error'); return; }
+  if (!button.isConnected) return;
+  const code = window.qrcode(0, 'M');
+  code.addData(link, 'Byte');
+  code.make();
+  const n = code.getModuleCount();
+  let path = '';
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; x += 1) {
+      if (!code.isDark(y, x)) continue;
+      let w = 1;
+      while (x + w < n && code.isDark(y, x + w)) w += 1;
+      path += 'M' + (x + 4) + ' ' + (y + 4) + 'h' + w + 'v1h-' + w + 'z';
+      x += w;
+    }
+  }
+  const figure = document.createElement('figure');
+  figure.className = 'qr';
+  figure.id = 'live-qr';
+  figure.dataset.link = link;
+  figure.innerHTML = '<svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" role="img" aria-label="QR code" shape-rendering="crispEdges"><path fill="#000" d="' + path + '"/></svg><figcaption>' + escapeHtml(caption) + '</figcaption>';
+  button.closest('.join').after(figure);
+  button.setAttribute('aria-expanded', 'true');
+  figure.scrollIntoView({ block: 'nearest' });
+}
+const qrButton = (act, label) => '<button type="button" class="icon-btn qr-btn" data-live="' + act + '" aria-expanded="false" aria-label="' + label + '" title="' + label + '">' + icon('qr') + '</button>';
 const CHECK_BTN = '<button type="button" class="btn" data-live="check">' + icon('check') + 'Check the connection</button>';
 const liveFacts = () => '<details class="facts"><summary>How it works, and who can see what</summary>' +
   '<p>Everyone has the whole script in their own browser. Changes merge word by word, so two people can work on the same line, and nothing is lost if one of you was offline. If someone deletes a line you are writing in, the line stays.</p>' +
   '<p><strong>Invite link:</strong> the script goes straight from browser to browser, encrypted. Public relay servers only introduce the browsers, and your co-writers’ computers can see your IP address, as with a video call. ' + (boxUrl() ? '' : 'Some office and school networks block direct connections. ') + 'Anyone with the link can read and change the script, so send it privately.</p>' +
   (boxUrl() ? '<p><strong>Mailbox:</strong> your browser scrambles each change and leaves it in a mailbox on the internet, so co-writers get it even when you are away, and on networks that block direct connections. The key is only in the invite link: whoever runs the mailbox can see that something was sent, when, how much and from which address, but not the script or your names. A mailbox nobody opens for 90 days is emptied. Your own copy always stays here.</p>' : '') +
+  (boxUrl() ? '<p><strong>View-only link:</strong> readers see the lines, scene numbers and title page as you write. They do not get your notes, your names or anything you deleted. The mailbox refuses whatever they send, and their link cannot be turned into an invite. Turning it off removes the script from it at once.</p>' : '') +
   '<p><strong>Shared folder:</strong> each writer saves one small file there. Whoever can open the folder can read the script. Courius never signs in to your Google Drive or Dropbox; it only uses the folder on this computer.</p></details>';
 
 function openLive() {
@@ -1094,17 +1244,21 @@ function fillLive() {
     root.innerHTML = kind === 'off'
       ? '<p>Two or more people, one script. Free, with no accounts. Everyone keeps their own copy.</p>' +
         '<div class="ways"><button type="button" class="start" data-live="link"' + (CAN_LINK || boxUrl() ? '' : ' disabled') + '>' + icon('link') + '<strong>Invite with a link</strong><span>' + (boxUrl() ? 'See each other type, or write at different times.' : CAN_LINK ? 'See each other type. You need to have the script open at the same time.' : 'This browser cannot connect directly to others.') + '</span></button>' +
-        '<button type="button" class="start" data-live="folder"' + (CAN_FOLDER ? '' : ' disabled') + '>' + icon('folder') + '<strong>Use a shared folder</strong><span>' + (CAN_FOLDER ? 'Google Drive, Dropbox, iCloud or OneDrive on this computer. Works even when you are never online together.' : 'Needs Chrome or Edge on a computer.') + '</span></button></div>' +
+        '<button type="button" class="start" data-live="folder"' + (CAN_FOLDER ? '' : ' disabled') + '>' + icon('folder') + '<strong>Use a shared folder</strong><span>' + (CAN_FOLDER ? 'Google Drive, Dropbox, iCloud or OneDrive on this computer. Works even when you are never online together.' : 'Needs Chrome or Edge on a computer.') + '</span></button>' +
+        (boxUrl() ? '<button type="button" class="start" data-live="read">' + icon('eye') + '<strong>Let someone read along</strong><span>They see the script as you write it, but cannot change it.</span></button>' : '') + '</div>' +
         '<h3>Join someone</h3><form class="join" id="live-join"><input class="field" id="live-paste" placeholder="Paste the invite link" aria-label="Invite link" autocomplete="off"><button type="submit" class="btn">Join</button></form>' +
         (CAN_FOLDER ? '<button type="button" class="btn" data-live="join-folder">' + icon('folder') + 'Join from a shared folder</button>' : '') + CHECK_BTN + liveFacts()
       : '<p id="live-state" role="status"></p><ul class="rows" id="live-people"></ul>' +
-        '<div id="live-invite"><h3>Invite</h3>' + (CAN_SEND ? '<button type="button" class="btn primary send" data-live="send">' + icon('share') + 'Send invite link</button>' : '') + '<div class="join"><input class="field" id="live-link" readonly aria-label="Invite link"><button type="button" class="btn' + (CAN_SEND ? '' : ' primary') + '" data-live="copy">' + icon('copy') + 'Copy link</button></div></div>' +
-        (boxUrl() ? '<label class="check" id="live-box"><input type="checkbox"> Keep changes in the mailbox, scrambled, for people who are not here</label>' : '') +
+        '<div id="live-invite"><h3>Invite to write</h3><p class="muted" id="live-warn" hidden>Whoever opens this link can change the script.</p>' + (CAN_SEND ? '<button type="button" class="btn primary send" data-live="send">' + icon('share') + 'Send invite link</button>' : '') + '<div class="join"><input class="field" id="live-link" readonly aria-label="Invite link"><button type="button" class="btn' + (CAN_SEND ? '' : ' primary') + '" data-live="copy">' + icon('copy') + 'Copy link</button>' + qrButton('qr', 'Show a QR code of the invite link') + '</div></div>' +
+        (boxUrl() ? '<label class="check" id="live-box"><input type="checkbox"> Keep changes in the mailbox, scrambled, for people who are not here</label><div id="live-view"></div>' : '') +
         '<div class="stack" id="live-more"></div>' + CHECK_BTN + liveFacts() + '<div class="stack"><button type="button" class="btn danger" data-live="stop">Stop writing together</button></div>';
     const join = root.querySelector('#live-join');
     if (join) join.addEventListener('submit', (e) => {
       e.preventDefault();
-      const m = $('live-paste').value.match(INVITE);
+      const pasted = $('live-paste').value.trim();
+      // A link to read goes to the reading page.
+      if (/\/View\.html#/.test(pasted) && WTView.LINK.test(pasted)) { SHEET.close(); location.href = 'View.html' + pasted.slice(pasted.indexOf('#')); return; }
+      const m = pasted.match(INVITE);
       if (!m) { say('That is not a Courius invite link. It ends in #live/ and a long code.', 'error'); return; }
       SHEET.close();
       answerInvite({ id: m[1], key: m[2] });
@@ -1116,6 +1270,7 @@ function fillLive() {
   const boxed = $('live-box');
   if (boxed) { boxed.hidden = !Live.info.link || Live.waiting; boxed.firstElementChild.checked = Live.info.box !== false; }
   $('live-state').textContent = liveStatus();
+  fillView();
   const mine = '<li><span class="face" style="background:var(--muted)">' + escapeHtml(initial(me().name)) + '</span><div class="row-main"><strong>' + escapeHtml(me().name) + '</strong><span>You</span></div><button type="button" class="btn small" data-live="rename">Change name</button></li>';
   const list = writers().map((p) => '<li><span class="face" style="background:' + p.color + '">' + escapeHtml(initial(p.name)) + '</span><div class="row-main"><strong>' + escapeHtml(p.name) + '</strong><span>' + (p.here ? 'Here now' : 'Last change ' + escapeHtml(ago(p.at))) + '</span></div>' + (p.here && p.caret ? '<button type="button" class="btn small" data-live-go="' + escapeHtml(p.id) + '">Go to them</button>' : '') + '</li>').join('');
   // Co-writers who are away, from the changes they left behind.
@@ -1133,6 +1288,37 @@ function fillLive() {
   const html = more.map(([act, ic, label]) => '<button type="button" class="btn' + (act === 'folder-ask' ? ' primary' : '') + '" data-live="' + act + '">' + icon(ic) + escapeHtml(label) + '</button>').join('');
   if ($('live-more').dataset.html !== html) { $('live-more').innerHTML = html; $('live-more').dataset.html = html; }
 }
+function fillView() {
+  const at = $('live-view');
+  if (!at) return;
+  const boxed = Live.info.box !== false;
+  const on = !!(Live.session && Live.session.view());
+  at.hidden = !Live.info.link || Live.waiting || !Live.session;
+  const kind = on ? 'on' : boxed ? 'off' : 'no';
+  if (at.dataset.kind !== kind) {
+    at.dataset.kind = kind;
+    at.innerHTML = '<h3>' + (on ? 'View-only link' : 'Let someone read along') + '</h3>' + (on
+      ? (CAN_SEND ? '<button type="button" class="btn send" data-live="view-send">' + icon('share') + 'Send view-only link</button>' : '') +
+        '<div class="join"><input class="field" id="view-link" readonly aria-label="View-only link"><button type="button" class="btn" data-live="view-copy">' + icon('copy') + 'Copy link</button>' + qrButton('view-qr', 'Show a QR code of the view-only link') + '</div>' +
+        '<p class="muted" id="view-state" role="status"></p><button type="button" class="btn" data-live="view-off">Turn off the view-only link</button>'
+      : '<p class="muted">A second link that shows the script as you write it. Readers cannot change it, and do not see your notes.' + (boxed ? '' : ' It needs the mailbox above.') + '</p>' +
+        '<button type="button" class="btn" data-live="view-on"' + (boxed ? '' : ' disabled') + '>' + icon('eye') + 'Make a view-only link</button>');
+  }
+  // Shared only to show it: the link that lets people change the script must
+  // not be the one that catches the eye.
+  const first = on && !!Live.info.toRead && !!Live.info.viewAlone;
+  const invite = $('live-invite');
+  if (first !== (at.nextElementSibling === invite)) { if (first) invite.before(at); else $('live-box').after(at); }
+  const main = (root, act) => root.querySelector('[data-live="' + act + (CAN_SEND ? 'send' : 'copy') + '"]');
+  main(invite, '').classList.toggle('primary', !first);
+  if (on) main(at, 'view-').classList.toggle('primary', first);
+  $('live-warn').hidden = !on;
+  if (!on) return;
+  const v = Live.view;
+  $('view-link').value = viewLink();
+  const state = !v || v.state === 'connecting' ? 'Connecting…' : v.state !== 'ok' ? 'The mailbox cannot be reached right now. Readers see the script as it was.' : v.readers === 1 ? 'One person is reading.' : v.readers ? v.readers + ' people are reading.' : 'Nobody is reading right now.';
+  if ($('view-state').textContent !== state) $('view-state').textContent = state;
+}
 SHEET.addEventListener('click', async (e) => {
   const go = e.target.closest('[data-live-go]');
   if (go) { goToWriter(go.dataset.liveGo); return; }
@@ -1144,6 +1330,13 @@ SHEET.addEventListener('click', async (e) => {
   if (act === 'join-folder') { SHEET.close(); joinByFolder(); }
   if (act === 'copy') copyInvite();
   if (act === 'send') sendInvite();
+  if (act === 'qr') showQr(b, inviteLink(Live.info), 'Point a phone’s camera here to join. Whoever scans it can read and change the script.');
+  if (act === 'read') { SHEET.close(); shareToRead(); }
+  if (act === 'view-on') { useView(true); fillLive(); }
+  if (act === 'view-off') { useView(false); fillLive(); say('The view-only link is off', 'success'); }
+  if (act === 'view-copy') copyView();
+  if (act === 'view-send') sendLink('Read along in Courius', viewLink(), copyView);
+  if (act === 'view-qr') showQr(b, viewLink(), 'Point a phone’s camera here to read along. Readers cannot change the script.');
   if (act === 'changes') WTChanges.show();
   if (act === 'check') WTCheck.show();
   if (act === 'stop') { SHEET.close(); stopLive(); }

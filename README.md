@@ -30,6 +30,10 @@ Courius, a screenplay editor that runs in the browser, with a set of idea tools 
 - **Mailbox.** A small service in your own Cloudflare account that keeps changes until your co-writers open the script, and carries them live where a direct connection is blocked. Changes are scrambled in the browser with the key from the invite link, so the mailbox holds nothing it can read. It fits Cloudflare's free plan. See [mailbox/README.md](mailbox/README.md).
 - **Shared folder** (Chrome and Edge on a computer). Pick a folder that Google Drive, Dropbox, iCloud Drive or OneDrive already keeps in sync and that you share with your co-writer. Each writer's changes travel as a file there, so you can write at different times, and changes arrive as fast as the drive syncs.
 
+**Showing it.** *Let someone read along* makes a second link. Whoever opens it sees the script as you write it, on a page without an editor, and cannot change it: the mailbox refuses whatever a reader sends, and the link cannot be turned into an invite. Readers get what is printed (lines, scene numbers, title page), never your notes, names or older text. *Turn off the view-only link* removes the script from it at once. It needs the mailbox.
+
+Both links also come as a QR code to scan with a phone. The code is drawn in your browser, because it holds the key to the script.
+
 Edits merge letter by letter, also after working offline, and undo only takes back your own. A line somebody is writing in stays when someone else deletes it at that moment. If two people split the same line at the same instant, its second half shows up twice; delete one. A shared script is written in one tab at a time: a second tab follows along, and **Write here** moves the pen to it. Anyone with the invite link can edit, so send it only to people you write with. **Stop sharing** makes the link useless for you, and everyone keeps their copy.
 
 **Who changed what.** Coming back to a shared script, Courius says who changed how many lines while you were away. **See who changed what** lists the changes by person and scene, before and after, and can put any of them back. The list is kept in your browser and starts when you first open the script with this version.
@@ -127,6 +131,7 @@ GitHub runs all three after every push (`.github/workflows/tests.yml`). The tool
 - `courius-sync.js`: the shared script behind live co-writing, on `vendor/yjs` (Yjs, MIT). Runs without a browser
 - `courius-transport.js`: two of the ways it travels: browser to browser with `vendor/trystero` (Trystero, MIT), or as files in a synced folder
 - `courius-mailbox.js`: the third way, through the mailbox, and the scrambling. The mailbox's address is at the top of this file
+- `courius-view.js`: view-only links, for the co-writers' side and the readers' side. `View.html` and `view-page.js` are the page readers see
 - `mailbox/`: the mailbox itself, a Cloudflare Worker
 - `home/`: shows the suite at `dadskeleton.com/courius`, another Worker. See [home/README.md](home/README.md)
 - `courius-move.js`: brings saved work from the old address to the new one. The new address is at the top of this file

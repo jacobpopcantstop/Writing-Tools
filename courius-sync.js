@@ -543,7 +543,7 @@
         if (now.title) writeMap(title, now.title, o.title);
         if (now.settings) writeMap(settings, now.settings, o.settings);
         if (now.beats) writeBeats(now.beats);
-        if (now.meta) writeMap(meta, now.meta, ['name', 'auto', 'box']);
+        if (now.meta) writeMap(meta, now.meta, ['name', 'auto', 'box', 'view']);
       }, h.seed ? SEED : LOCAL);
       return out;
     }
@@ -650,6 +650,8 @@
       beats: () => beats.toArray().filter((b) => typeof b === 'string'),
       name: () => ({ name: String(meta.get('name') || ''), auto: meta.get('auto') !== false }),
       box: () => meta.get('box'),
+      // What the view-only link is made with; empty when there is none.
+      view: () => { const v = meta.get('view'); return typeof v === 'string' && /^[\w-]{8,48}$/.test(v) ? v : ''; },
       touched: () => { const out = Array.from(touched); touched = new Set(); return out; },
       signed: (id) => signature(lines.get(id)),
       isShown: (id) => shown(id),

@@ -425,6 +425,7 @@ async function deleteScript(id) {
   if (!doc) return;
   const ok = await ask({ title: 'Delete “' + (doc.name || 'Untitled Script') + '”?', text: 'The script and its saved drafts are removed from this browser.', ok: 'Delete script', danger: true });
   if (!ok) return;
+  if (doc.live) leaveView(doc.live);
   const html = id === getActiveDocId() ? getEditorHtmlForStorage() : getDocContent(id);
   saveRecoverySnapshot(html, 'deleted-script', { name: doc.name });
   const rest = docs.filter((d) => d.id !== id);
