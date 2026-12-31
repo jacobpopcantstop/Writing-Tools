@@ -991,9 +991,16 @@ async function stopLive() {
 
 function writers() {
   const all = new Map();
+  // News by the direct link is always fresher than the same news by the
+  // mailbox, even if that arrives later; unless the link has gone quiet.
+  const age = (p, kind) => (p.here ? (p.at || 0) + (kind === 'link' ? 15000 : 0) : 0);
+  const ages = new Map();
   Live.links.forEach((t) => t.people.forEach((p, peer) => {
     const old = all.get(p.id);
-    if (!old || (p.here && (!old.here || p.at > old.at))) all.set(p.id, Object.assign({ peer: peer }, p, { at: Math.max(p.at || 0, (old && old.at) || 0) }));
+    const fresh = age(p, t.kind);
+    if (old && !(fresh > ages.get(p.id))) return;
+    ages.set(p.id, fresh);
+    all.set(p.id, Object.assign({ peer: peer }, p, { at: Math.max(p.at || 0, (old && old.at) || 0) }));
   }));
   // Everyone works the colors out from the same list, so they match.
   const ids = Array.from(all.keys()).concat(me().id).sort();
@@ -1100,7 +1107,15 @@ function drawCarets() {
     const dy = MAIN.scrollTop - m.top;
     people.forEach((p) => {
       let box = Array.from(LIVE_LAYER.children).find((n) => n.dataset.who === p.id);
-      const at = Live.session.resolve(p.caret);
+      // Where they are runs ahead of what they typed there. So the last few
+      // places are kept, and the newest one that is here already is shown.
+      const trail = (box && box.trail) || [];
+      const last = JSON.stringify(p.caret);
+      if (trail[trail.length - 1] !== last) trail.push(last);
+      let at = null;
+      let i = trail.length;
+      while (!at && i > 0) { i -= 1; at = Live.session.resolve(JSON.parse(trail[i])); }
+      const news = !!at && (!box || box.caret !== trail[i]);
       const node = at && lineNodes.get(at.id);
       if (!node || !node.isConnected) { if (box) box.remove(); return; }
       if (!box) {
@@ -1109,6 +1124,8 @@ function drawCarets() {
         box.innerHTML = '<b><span></span></b><div></div>';
         LIVE_LAYER.appendChild(box);
       }
+      box.caret = trail[i];
+      box.trail = trail.slice(Math.max(i, trail.length - 40));
       box.style.setProperty('--who', p.color);
       const spot = locate(node, at.offset);
       const range = document.createRange();
@@ -1117,10 +1134,19 @@ function drawCarets() {
       if (!r) { const b = node.getBoundingClientRect(); r = { left: b.left + parseFloat(getComputedStyle(node).paddingLeft || 0), top: b.top, height: 16 }; }
       const bar = box.firstChild;
       if (bar.firstChild.textContent !== p.name) bar.firstChild.textContent = p.name;
-      const place = 'translate(' + Math.round(r.left + dx) + 'px,' + Math.round(r.top + dy) + 'px)';
-      if (bar.style.transform !== place) {
-        bar.style.transform = place;
+      const x = Math.round(r.left + dx);
+      const y = Math.round(r.top + dy);
+      // It slides along the words being typed. To any other place it goes at
+      // once, and so it does when only the page around it moved.
+      bar.toggleAttribute('data-slide', news && bar.y === y && Math.abs(bar.x - x) < 160);
+      if (bar.x !== x || bar.y !== y) {
+        bar.x = x;
+        bar.y = y;
+        bar.style.transform = 'translate(' + x + 'px,' + y + 'px)';
         bar.style.setProperty('--h', Math.round(r.height || 16) + 'px');
+      }
+      // The name shows when they do something, not when this page does.
+      if (news) {
         bar.setAttribute('data-new', '');
         clearTimeout(bar.timer);
         bar.timer = setTimeout(() => bar.removeAttribute('data-new'), 2500);

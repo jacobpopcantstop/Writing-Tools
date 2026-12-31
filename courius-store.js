@@ -63,6 +63,7 @@ const DEFAULT_PREFS = {
   view: 'pages',         // pages | flow
   focus: false,
   typewriter: false,
+  capitals: true,        // first letter of a sentence
   smartQuotes: false,
   notesHidden: false,
   goal: 0,

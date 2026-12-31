@@ -473,7 +473,7 @@ function readElements() {
   return out;
 }
 
-const TRANSIENT = ['style', 'data-gap', 'data-pb', 'data-sn', 'data-contd', 'data-active', 'data-hide', 'data-note-active', 'data-reading', 'data-placeholder'];
+const TRANSIENT = ['style', 'data-swipe', 'data-gap', 'data-pb', 'data-sn', 'data-contd', 'data-active', 'data-hide', 'data-note-active', 'data-reading', 'data-placeholder'];
 function blockHtml(top) {
   let html = htmlCache.get(top);
   if (html != null) return html;
@@ -946,6 +946,106 @@ function changeElementType(type) {
   onSelection();
 }
 
+// ----- Swiping a line sideways (touch) -----
+// The further in a line stands, the further right it is dragged: action,
+// dialogue, character. A long swipe goes two steps.
+const SWIPE = {
+  action: { right: ['dialogue', 'character'] },
+  dialogue: { right: ['character'], left: ['action'] },
+  parenthetical: { right: ['character'], left: ['dialogue', 'action'] },
+  character: { left: ['dialogue', 'action'] },
+  transition: { left: ['action'] }
+};
+const SWIPE_STEPS = [48, 132];
+const SWIPE_NAMES = { action: 'Action', dialogue: 'Dialogue', character: 'Character' };
+let swipe = null;
+function swipeTarget(block, dx) {
+  const to = ((SWIPE[block.className] || {})[dx > 0 ? 'right' : 'left'] || []).filter((t) => !isDualBlock(block) || SPEECH_TYPES.includes(t));
+  const far = Math.abs(dx);
+  const step = far >= SWIPE_STEPS[1] && to.length > 1 ? 1 : 0;
+  return { type: to[step] || '', ready: to.length > 0 && far >= SWIPE_STEPS[0] };
+}
+// An empty line is lower than a fingertip. Just beside the line with the
+// caret means that line.
+function lineNear(y) {
+  const block = currentBlock();
+  const r = block && block.getBoundingClientRect();
+  return r && y > r.top - 20 && y < r.bottom + 36 ? block : null;
+}
+function endSwipe(done) {
+  const s = swipe;
+  swipe = null;
+  if (!s || !s.on) return;
+  s.tag.remove();
+  s.block.removeAttribute('data-swipe');
+  s.block.style.removeProperty('--swipe');
+  const to = swipeTarget(s.block, s.dx);
+  if (!done || !to.ready || !s.block.isConnected || isTitlePage(s.block)) return;
+  setBlockType(s.block, to.type);
+  if (to.type === 'character' && !getPureText(s.block).trim() && caretBlock() === s.block) suggestNextSpeaker(s.block);
+  contentChanged('edit', 'element change');
+  onSelection();
+  announce(SWIPE_NAMES[to.type]);
+  if (prefs.swipeTip !== 'done') setPref('swipeTip', 'done');
+}
+// Said once, to someone who keeps reaching for the buttons on a touch screen.
+function swipeTip() {
+  if (prefs.swipeTip === 'done' || !window.matchMedia('(pointer: coarse)').matches) return;
+  const n = (Number(prefs.swipeTip) || 0) + 1;
+  setPref('swipeTip', n < 3 ? n : 'done');
+  if (n === 3) say('Tip: swipe a line to the right or left to change what it is.');
+}
+EDITOR.addEventListener('touchstart', (e) => {
+  endSwipe(false);
+  if (e.touches.length !== 1 || !EDITOR.isContentEditable) return;
+  const t = e.touches[0];
+  // The edges of the screen belong to the phone: going back, or switching apps.
+  if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
+  const block = getBlock(e.target) || lineNear(t.clientY);
+  if (!block || !SWIPE[block.className] || block.hasAttribute('data-omit') || titleField(e.target)) return;
+  // With words selected, a finger moves the selection. A page wider than the
+  // screen has to be able to scroll.
+  if (!window.getSelection().isCollapsed || MAIN.scrollWidth > MAIN.clientWidth + 2) return;
+  swipe = { block: block, x: t.clientX, y: t.clientY, at: Date.now(), dx: 0, on: false, tag: null };
+}, { passive: true });
+EDITOR.addEventListener('touchmove', (e) => {
+  if (!swipe) return;
+  if (e.touches.length !== 1) { endSwipe(false); return; }
+  const t = e.touches[0];
+  const dx = t.clientX - swipe.x;
+  const dy = t.clientY - swipe.y;
+  if (!swipe.on) {
+    if (Math.hypot(dx, dy) < 10) return;
+    // Up and down is scrolling; a finger that rested first is placing the caret.
+    if (Math.abs(dx) < Math.abs(dy) * 1.7 || Date.now() - swipe.at > 450) { swipe = null; return; }
+    swipe.on = true;
+    hideDropdown();
+    swipe.tag = document.createElement('div');
+    swipe.tag.id = 'swipe-tag';
+    swipe.tag.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(swipe.tag);
+    swipe.box = swipe.block.getBoundingClientRect();
+    swipe.left = swipe.box.left + parseFloat(getComputedStyle(swipe.block).paddingLeft || 0);
+    swipe.block.setAttribute('data-swipe', '');
+  }
+  if (e.cancelable) e.preventDefault();
+  swipe.dx = dx;
+  const to = swipeTarget(swipe.block, dx);
+  const by = to.type ? Math.max(-150, Math.min(150, dx)) * 0.7 : Math.max(-14, Math.min(14, dx * 0.15));
+  swipe.block.style.setProperty('--swipe', Math.round(by) + 'px');
+  const tag = swipe.tag;
+  if (tag.textContent !== (SWIPE_NAMES[to.type] || '')) tag.textContent = SWIPE_NAMES[to.type] || '';
+  tag.toggleAttribute('data-ready', to.ready);
+  tag.hidden = !to.type;
+  const x = Math.max(8, Math.min(window.innerWidth - tag.offsetWidth - 8, swipe.left + by));
+  tag.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(Math.max(4, swipe.box.top - 32)) + 'px)';
+}, { passive: false });
+EDITOR.addEventListener('touchend', (e) => {
+  if (swipe && swipe.on && e.cancelable) e.preventDefault();
+  endSwipe(true);
+}, { passive: false });
+EDITOR.addEventListener('touchcancel', () => endSwipe(false));
+
 function toggleStyle(command) {
   if (document.activeElement !== EDITOR || !caretBlock()) return;
   document.execCommand('styleWithCSS', false, false);
@@ -1106,6 +1206,59 @@ function typeOver(block, count, insert) {
   document.execCommand('insertText', false, insert);
 }
 
+// A name suggested on an empty line must be gone before the first letter
+// comes, or browsers put the letter inside it and it goes away with it.
+function makeWay(block) {
+  if (!ghostOf(block) || getPureText(block)) return false;
+  clearGhost(block);
+  setCaret(block, 0);
+  return true;
+}
+EDITOR.addEventListener('compositionstart', () => { const block = caretBlock(); if (block) makeWay(block); });
+
+// ----- A capital at the start of a sentence -----
+
+const SHORT_FORM_RE = /(?:^|[\s("\u201c\u2018[])(?:mr|mrs|ms|dr|prof|st|sr|jr|vs|etc|(?:[a-z]\.)+[a-z]|[a-hj-z])\.$/i;
+// `before` is the line up to the caret. When in doubt the answer is no: a
+// missing capital is one keystroke, a wrong one is an annoyance.
+function startsSentence(block, before) {
+  const head = before.replace(/["'\u201c\u2018([\u00bf\u00a1]*$/, '');
+  if (!head.trim()) {
+    // Speech that only paused for a (parenthetical) goes on as it was.
+    const aside = block.className === 'dialogue' && block.previousElementSibling;
+    const said = aside && aside.className === 'parenthetical' && aside.previousElementSibling;
+    return !(said && said.className === 'dialogue' && /[\p{L}\p{N},;]\s*$/u.test(getPureText(said)));
+  }
+  if (!/\s$/.test(head)) return false;
+  const end = head.trimEnd();
+  const stop = end.match(/([.!?]+)(["'\u201d\u2019)\]]*)$/);
+  if (!stop || stop[1].includes('..')) return false;
+  // "Stop!" he yells.
+  if (/["'\u201d\u2019]/.test(stop[2]) && !stop[1].endsWith('.')) return false;
+  return !SHORT_FORM_RE.test(end);
+}
+// The last capital made. Deleting it and typing the small letter again right
+// away means that the writer wants the small one.
+let madeCapital = null;
+function capitalFor(block, before, data) {
+  const first = Array.from(data)[0];
+  const was = madeCapital;
+  // The capital itself on its way in.
+  if (was && was.block === block && was.at === before.length && data === was.put) return '';
+  madeCapital = null;
+  // A whole word from a phone's suggestions may be an "iPhone".
+  if (!prefs.capitals || !/^\p{Ll}\P{Lu}*$/u.test(data) || !/^(?:action|dialogue)$/.test(block.className) || !startsSentence(block, before)) return '';
+  if (was && was.block === block && was.at === before.length && was.letter === first) return '';
+  const big = first.toUpperCase();
+  if (big === first || Array.from(big).length > 1) return '';
+  const put = big + data.slice(first.length);
+  madeCapital = { block: block, at: before.length, letter: first, put: put };
+  return put;
+}
+// Phone keyboards then show capitals by themselves where they can.
+function applyCapitals() { EDITOR.setAttribute('autocapitalize', prefs.capitals ? 'sentences' : 'none'); }
+applyCapitals();
+
 EDITOR.addEventListener('beforeinput', (e) => {
   if (e.inputType === 'historyUndo') { e.preventDefault(); undo(); return; }
   if (e.inputType === 'historyRedo') { e.preventDefault(); redo(); return; }
@@ -1127,6 +1280,7 @@ EDITOR.addEventListener('beforeinput', (e) => {
     if (isMarker(block)) { createLine('action', block); contentChanged('enter'); } else handleEnter(block);
     return;
   }
+  const cleared = /^insert/.test(e.inputType) && makeWay(block);
   if (e.inputType === 'deleteContentBackward' && sel.isCollapsed && handleBackspace(block)) { e.preventDefault(); return; }
   if (e.inputType !== 'insertText' || !e.data || e.isComposing) return;
 
@@ -1166,9 +1320,16 @@ EDITOR.addEventListener('beforeinput', (e) => {
       return;
     }
   }
-  if (UPPER_TYPES.includes(type) && WTLayout.upper(e.data) !== e.data) {
+  const capital = sel.isCollapsed ? capitalFor(block, before, e.data) : '';
+  if (capital) {
     e.preventDefault();
-    document.execCommand('insertText', false, WTLayout.upper(e.data));
+    document.execCommand('insertText', false, capital);
+    return;
+  }
+  // Safari has already chosen the spot, inside what was just cleared away.
+  if (cleared || (UPPER_TYPES.includes(type) && WTLayout.upper(e.data) !== e.data)) {
+    e.preventDefault();
+    document.execCommand('insertText', false, UPPER_TYPES.includes(type) ? WTLayout.upper(e.data) : e.data);
   }
 });
 

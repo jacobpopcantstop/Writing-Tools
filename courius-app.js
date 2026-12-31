@@ -1217,6 +1217,7 @@ function openSettings() {
     '<h3>Display</h3><div class="pair"><label>Theme<select class="field" id="s-theme">' + [['dark', 'Dark'], ['light', 'Light'], ['sepia', 'Sepia'], ['contrast', 'High contrast']].map(([v, l]) => '<option value="' + v + '"' + (v === currentTheme() ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
     '<label>Page font on screen<select class="field" id="s-font"><option value="courier">Courier Prime</option><option value="legible"' + (prefs.pageFont === 'legible' ? ' selected' : '') + '>Atkinson Hyperlegible</option></select></label></div><p class="muted">Atkinson Hyperlegible is drawn for low vision. Pages break in the same places, and exports stay in Courier.</p>' +
     '<h3>Writing</h3>' + tick('s-flow', 'Show page breaks as you write', prefs.view === 'pages') + tick('s-type', 'Typewriter scrolling', prefs.typewriter, 'Keeps the line you are on near the middle') +
+    tick('s-cap', 'Capitalize sentences', prefs.capitals, 'The first letter of each sentence, in action and dialogue') +
     tick('s-smart', 'Curly quotes', prefs.smartQuotes) +
     '<label>Typing shortcuts, one per line<textarea class="field" id="s-short" rows="4" placeholder="bt = bartender&#10;sfx = SOUND EFFECT:">' + escapeHtml(prefs.shortcuts) + '</textarea></label></div>', {
     foot: '<button type="button" class="btn primary" id="s-save">Done</button>'
@@ -1225,6 +1226,8 @@ function openSettings() {
     setDocSettings({ autoContd: $('s-contd').checked, sceneNumbers: $('s-num').checked, boldHeadings: $('s-bold').checked, paper: $('s-paper').value, target: Math.max(0, parseInt($('s-target').value, 10) || 0) });
     setPref('view', $('s-flow').checked ? 'pages' : 'flow');
     setPref('smartQuotes', $('s-smart').checked);
+    setPref('capitals', $('s-cap').checked);
+    applyCapitals();
     setPref('shortcuts', $('s-short').value);
     setTypewriter($('s-type').checked);
     if ($('s-theme').value !== currentTheme()) setTheme($('s-theme').value);
@@ -1239,7 +1242,7 @@ function openSettings() {
 function openHelp() {
   const alt = isMac ? '⌥' : 'Alt+';
   const rows = [
-    ['Writing', [['Change line type', 'Tab / Shift+Tab'], ['Set line type directly', alt + '1 to 8'], ['Pick a line type', 'Enter on an empty line'], ['Accept a suggestion', 'Tab or Enter'], ['Split a line', 'Enter mid-line'], ['Dual dialogue', alt + 'D'], ['Parenthetical', '( on an empty dialogue line'], ['Em dash', '--'], ['Bold, italic, underline', modKey + 'B, I, U'], ['Undo, redo', modKey + 'Z, ' + (isMac ? '⇧⌘Z' : 'Ctrl+Y')]]],
+    ['Writing', [['Change line type', 'Tab / Shift+Tab'], ['Change line type by touch', 'Swipe it right or left'], ['Set line type directly', alt + '1 to 8'], ['Pick a line type', 'Enter on an empty line'], ['Accept a suggestion', 'Tab or Enter'], ['Split a line', 'Enter mid-line'], ['Dual dialogue', alt + 'D'], ['Parenthetical', '( on an empty dialogue line'], ['Em dash', '--'], ['Bold, italic, underline', modKey + 'B, I, U'], ['Undo, redo', modKey + 'Z, ' + (isMac ? '⇧⌘Z' : 'Ctrl+Y')]]],
     ['Getting around', [['Every command', modKey + 'K'], ['Find and replace', modKey + 'F'], ['Scenes', alt + 'S'], ['Inspector', alt + 'I'], ['Scripts', modKey + 'O'], ['Focus mode', modKey + '.'], ['Next part of the window', 'F6'], ['Move the chosen scene', alt + '↑ ↓'], ['Theme', modKey + 'D'], ['Save now', modKey + 'S'], ['Print', modKey + 'P']]],
     ['Working on a draft', [['Note on this line', alt + 'N'], ['Switch between alternate lines', alt + '↑ ↓'], ['Table read: play or pause', alt + 'P']]]
   ];
@@ -1325,7 +1328,7 @@ document.addEventListener('click', (e) => {
 });
 // Toolbar buttons must not take the caret out of the script.
 $('toolbar').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-$('element-bar').addEventListener('click', (e) => { const b = e.target.closest('[data-type]'); if (b) changeElementType(b.dataset.type); });
+$('element-bar').addEventListener('click', (e) => { const b = e.target.closest('[data-type]'); if (b) { changeElementType(b.dataset.type); swipeTip(); } });
 document.querySelectorAll('[data-style]').forEach((b) => b.addEventListener('click', () => toggleStyle(b.dataset.style)));
 $('doc-btn').addEventListener('click', openScripts);
 $('export-btn').addEventListener('click', exportMenu);

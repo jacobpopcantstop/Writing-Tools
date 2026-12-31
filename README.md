@@ -8,7 +8,7 @@ Courius, a screenplay editor that runs in the browser, with a set of idea tools 
 
 `Courius.html` is the main app. It has two modes, switched at the top of the window.
 
-**Simple** is the page and the formatting keys: Tab and Enter move through line types, names and headings complete themselves, and real page breaks, dual dialogue, notes, find and replace, and export are all there.
+**Simple** is the page and the formatting keys: Tab and Enter move through line types, names and headings complete themselves, and real page breaks, dual dialogue, notes, find and replace, and export are all there. On a phone, swipe a line right or left to turn it from action into dialogue into a character name, and back. Sentences start with a capital by themselves; Settings turns that off.
 
 **Pro** adds what a working script needs:
 

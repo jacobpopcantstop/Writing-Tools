@@ -237,13 +237,19 @@ body[data-view="flow"] #page > .parenthetical[data-pb]::before { left: -144px; r
 #notes-layer { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .notes-hidden #notes-layer { display: none; }
 
+/* A line being swiped to another type. */
+body[data-view="flow"] #page { touch-action: pan-y pinch-zoom; }
+#page [data-swipe] { transform: translateX(var(--swipe, 0)); opacity: .75; }
+#swipe-tag { position: fixed; z-index: 40; top: 0; left: 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--raise); color: var(--text); font: 600 13px/18px Inter, sans-serif; white-space: nowrap; pointer-events: none; }
+#swipe-tag[data-ready] { border-color: var(--yellow); background: var(--yellow); color: #000; }
 /* Where co-writers are. */
 body[data-live] #editor-container { overflow-anchor: none; }
 body[data-live-wait] #welcome { display: none !important; }
 body[data-live-wait] #page { opacity: .45; }
 :is(#toolbar > *, #board, #inspector)[inert] { opacity: .5; }
 #live-layer { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; }
-#live-layer b { position: absolute; top: 0; left: 0; width: 2px; height: var(--h, 16px); background: var(--who); transition: transform .12s ease-out; }
+#live-layer b { position: absolute; top: 0; left: 0; width: 2px; height: var(--h, 16px); background: var(--who); }
+#live-layer b[data-slide] { transition: transform .12s ease-out; }
 #live-layer b::before { content: ""; position: absolute; left: -2px; top: -4px; width: 6px; height: 6px; border-radius: 50%; background: var(--who); }
 #live-layer b span { position: absolute; left: -2px; bottom: 100%; padding: 0 6px; border-radius: 4px 4px 4px 0; background: var(--who); color: #fff; font: 600 11px/16px Inter, sans-serif; white-space: nowrap; opacity: 0; transition: opacity .3s; }
 #live-layer b[data-new] span { opacity: 1; }

@@ -408,6 +408,181 @@ test('an empty page takes the cursor wherever it is tapped', async () => {
   await tim.context.close();
 });
 
+// ----- Writing on a phone -----
+
+// A finger, as the browser itself sees one.
+async function drag(page, from, by, o = {}) {
+  const cdp = await page.context().newCDPSession(page);
+  const at = (k) => [{ x: from[0] + by[0] * k, y: from[1] + by[1] * k }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  if (o.rest) await wait(o.rest);
+  for (let i = 1; i <= 8; i += 1) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 8) }); await wait(12); }
+  if (o.held) await o.held();
+  await cdp.send('Input.dispatchTouchEvent', o.cancel ? { type: 'touchCancel', touchPoints: [] } : { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  await wait(60);
+}
+
+test('on a phone: swiping a line changes what it is, for everyone', async () => {
+  const pia = await world.person('Pia', { phone: true });
+  const link = await pia.share();
+  const kim = await world.person('Kim');
+  await kim.join(link);
+  const line = await pia.page.evaluate(() => getFlatBlocks().findIndex((b) => b.className === 'dialogue'));
+  const spot = (i) => pia.page.evaluate((i) => { const b = getFlatBlocks()[i]; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.left + 90, r.top + 8]; }, i);
+  const type = (p = pia) => p.page.evaluate((i) => getFlatBlocks()[i].className, line);
+  const text = await pia.page.evaluate((i) => getPureText(getFlatBlocks()[i]), line);
+  let tag = '';
+  await drag(pia.page, await spot(line), [70, 4], { held: async () => { tag = await pia.page.evaluate(() => { const t = document.getElementById('swipe-tag'); return t.textContent + (t.hasAttribute('data-ready') ? '!' : ''); }); } });
+  assert.equal(tag, 'Character!');
+  assert.equal(await type(), 'character');
+  assert.equal(await pia.page.locator('#swipe-tag, [data-swipe]').count(), 0);
+  await kim.page.waitForFunction((i) => getFlatBlocks()[i].className === 'character', line);
+  assert.equal(await pia.page.evaluate((i) => getPureText(getFlatBlocks()[i]), line), text);
+  await drag(pia.page, await spot(line), [-70, 0]);
+  assert.equal(await type(), 'dialogue');
+  // Not far enough, up and down, taken back, or held first to place the caret.
+  await drag(pia.page, await spot(line), [30, 0]);
+  await drag(pia.page, await spot(line), [60, 90]);
+  await drag(pia.page, await spot(line), [90, 0], { cancel: true });
+  await drag(pia.page, await spot(line), [90, 0], { rest: 600 });
+  assert.equal(await type(), 'dialogue');
+  // A long one goes two steps, and undo takes it back in one.
+  await drag(pia.page, [330, (await spot(line))[1]], [-60, 0]);
+  assert.equal(await type(), 'action');
+  await drag(pia.page, await spot(line), [170, 0]);
+  assert.equal(await type(), 'character');
+  await pia.page.evaluate(() => undo());
+  assert.equal(await type(), 'action');
+  assert.ok(!(await pia.page.evaluate(() => getEditorHtmlForStorage())).includes('swipe'));
+  // After a speech: a new line, still empty, with the finger a little too low.
+  await pia.page.evaluate(() => { const all = getFlatBlocks(); goToBlock(all[all.length - 1], getPureText(all[all.length - 1]).length); });
+  await pia.page.keyboard.press('Enter');
+  await pia.page.evaluate(() => { setBlockType(caretBlock(), 'action'); MAIN.scrollTop = MAIN.scrollHeight; });
+  await wait(200);
+  const low = await pia.page.evaluate(() => { const r = caretBlock().getBoundingClientRect(); return [r.left + 60, r.bottom + 12]; });
+  await drag(pia.page, low, [160, 0]);
+  assert.equal(await pia.page.evaluate(() => caretBlock().className), 'character');
+  await pia.page.keyboard.type('zoe');
+  await pia.has('ZOE');
+  await Promise.all([pia, kim].map((p) => p.context.close()));
+});
+
+test('a suggested name does not swallow the first letter', async () => {
+  const pat = await world.person('Pat', { phone: true });
+  const cdp = await pat.context.newCDPSession(pat.page);
+  const line = () => pat.page.evaluate(() => getPureText(caretBlock()));
+  const suggest = async () => {
+    await pat.page.evaluate(() => { openExample(); const all = getFlatBlocks(); goToBlock(all[all.length - 1], getPureText(all[all.length - 1]).length); });
+    await pat.page.keyboard.press('Enter');
+    await pat.page.tap('#element-bar [data-type="character"]');
+    assert.ok(await pat.page.evaluate(() => ghostOf(caretBlock()).textContent.length > 1 && !getPureText(caretBlock())));
+  };
+  await suggest();
+  await pat.page.keyboard.type('paige');
+  assert.equal(await line(), 'PAIGE');
+  await suggest();
+  await pat.page.keyboard.type('Paige');
+  assert.equal(await line(), 'PAIGE');
+  // Keyboards that build up a word before handing it over.
+  await suggest();
+  await cdp.send('Input.imeSetComposition', { text: 'P', selectionStart: 1, selectionEnd: 1 });
+  await cdp.send('Input.imeSetComposition', { text: 'PAI', selectionStart: 3, selectionEnd: 3 });
+  await cdp.send('Input.insertText', { text: 'PAIGE' });
+  assert.equal(await line(), 'PAIGE');
+  // Taking the suggestion still works.
+  await suggest();
+  const name = await pat.page.evaluate(() => ghostOf(caretBlock()).textContent);
+  await pat.page.keyboard.press('Enter');
+  assert.equal(await pat.page.evaluate(() => { const all = getFlatBlocks(); return getPureText(all[all.length - 2]); }), name);
+  await pat.context.close();
+});
+
+test('sentences start with a capital, unless the writer says no', async () => {
+  const cal = await world.person('Cal');
+  const typed = (type, text, before = []) => cal.page.evaluate(([type, before]) => { EDITOR.replaceChildren(...before.concat([[type, '']]).map(([t, x]) => buildBlock({ type: t, text: x }))); contentChanged('edit'); const all = getFlatBlocks(); goToBlock(all[all.length - 1], 0); }, [type, before]).then(() => cal.page.keyboard.type(text)).then(() => cal.page.evaluate(() => { const all = getFlatBlocks(); return getPureText(all[all.length - 1]); }));
+  for (const [line, want] of [
+    ['the door opens. rain. who is it? nobody!  then it shuts.', 'The door opens. Rain. Who is it? Nobody!  Then it shuts.'],
+    ['"get out." she leaves.', '"Get out." She leaves.'],
+    ['"stop!" he yells.', '"Stop!" he yells.'],
+    ['i waited... and waited. mr. smith, dr. jones, 9 a.m. sharp', 'I waited... and waited. Mr. smith, dr. jones, 9 a.m. sharp'],
+    ['...or not. 3.5 miles. élan', '...or not. 3.5 miles. Élan'],
+    ['ALL CAPS. OK. iPhone', 'ALL CAPS. OK. IPhone']
+  ]) assert.equal(await typed('action', line), want);
+  assert.equal(await typed('dialogue', 'we should go. now.', [['character', 'ANA']]), 'We should go. Now.');
+  // Speech that only paused goes on; a finished sentence does not.
+  assert.equal(await typed('dialogue', 'that we should go.', [['character', 'ANA'], ['dialogue', 'I thought'], ['parenthetical', '(beat)']]), 'that we should go.');
+  assert.equal(await typed('dialogue', 'that is all.', [['character', 'ANA'], ['dialogue', 'I left.'], ['parenthetical', '(beat)']]), 'That is all.');
+  // Taking the capital back right away wins; starting over does not.
+  await typed('action', 'e');
+  await cal.page.keyboard.press('Backspace');
+  await cal.page.keyboard.type('e.e. cummings');
+  assert.equal(await cal.page.evaluate(() => getPureText(getFlatBlocks()[0])), 'e.e. cummings');
+  await typed('action', 'the');
+  for (let i = 0; i < 3; i += 1) await cal.page.keyboard.press('Backspace');
+  await cal.page.keyboard.type('they run.');
+  assert.equal(await cal.page.evaluate(() => getPureText(getFlatBlocks()[0])), 'They run.');
+  // The switch, by the button.
+  await cal.page.evaluate(() => openSettings());
+  await cal.page.click('label:has(#s-cap)');
+  await cal.page.click('#s-save');
+  assert.equal(await typed('action', 'quiet. so quiet.'), 'quiet. so quiet.');
+  await cal.page.reload();
+  await cal.page.waitForFunction(() => typeof prefs !== 'undefined');
+  assert.deepEqual(await cal.page.evaluate(() => [prefs.capitals, EDITOR.getAttribute('autocapitalize')]), [false, 'none']);
+  await cal.context.close();
+});
+
+// Every frame, where a co-writer's cursor is drawn.
+const follow = (p) => p.page.evaluate(() => {
+  window.path = [];
+  const look = () => {
+    const b = LIVE_LAYER.querySelector('b');
+    const m = b && new DOMMatrix(getComputedStyle(b).transform);
+    window.path.push(m ? [Math.round(m.e), Math.round(m.f), b.hasAttribute('data-new')] : null);
+    requestAnimationFrame(look);
+  };
+  look();
+});
+
+test('a co-writer’s cursor follows what they type, and never flies around', async () => {
+  await Promise.all([{ direct: true, mailbox: false }, { direct: false }].map(async (o) => {
+    const how = o.direct ? 'direct: ' : 'mailbox: ';
+    const ann = await world.person('Ann', Object.assign({ phone: true }, o));
+    const link = await ann.share();
+    const ben = await world.person('Ben', Object.assign({ phone: true }, o));
+    await ben.join(link);
+    await ann.meets();
+    await ben.type(1, ' Go');
+    await ann.has(' Go');
+    await wait(500);
+    await follow(ann);
+    await ben.page.keyboard.type(' on and on with a line that wraps on this small screen.', { delay: 60 });
+    // It keeps up while they type, not only once they stop.
+    const during = await ann.page.evaluate(() => new Set(window.path.map(String)).size);
+    await ann.has('small screen.');
+    await wait(400);
+    const path = await ann.page.evaluate(() => window.path);
+    assert.ok(during > 12, how + 'only ' + during + ' places');
+    assert.ok(path.every(Boolean), how + 'vanished');
+    const back = path.filter((p, i) => i && p[1] === path[i - 1][1] && p[0] < path[i - 1][0] - 2);
+    assert.equal(back.length, 0, how + 'went back');
+    const rows = path.map((p) => p[1]).filter((y, i, all) => i && y !== all[i - 1]);
+    assert.ok(rows.length <= 3 && rows.every((y, i) => !i || y > rows[i - 1]), how + 'rows ' + rows);
+    // At the end of what they typed, exactly.
+    assert.ok(await ann.page.evaluate(() => { const p = writers().find((w) => w.here); const at = Live.session.resolve(p.caret); return at.offset === getPureText(lineNodes.get(at.id)).length; }), how + 'not at the end');
+    // The name fades, and typing here does not bring it back.
+    await ann.page.waitForFunction(() => !LIVE_LAYER.querySelector('b[data-new]'));
+    await ann.page.evaluate(() => { window.path = []; });
+    await ann.type(0, ' - LATER');
+    await ann.page.keyboard.press('Enter');
+    await ann.page.keyboard.type('A new line above.');
+    await wait(300);
+    assert.ok((await ann.page.evaluate(() => window.path)).every((p) => p && !p[2]), how + 'name came back');
+    await Promise.all([ann, ben].map((p) => p.context.close()));
+  }));
+});
+
 // ----- People -----
 
 // Everything by the buttons, as someone who has never used it: that is how a

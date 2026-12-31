@@ -182,3 +182,14 @@ Prompt: keep working on those things (view-only links, the hint that swallowed t
 **Deploy the mailbox before the site.** An old mailbox answers `/show/` with 404, and readers would see "cannot be reached".
 
 **Not tested:** scanning with a real phone's camera (the codes are read back from screenshots by `jsqr`), Firefox. Next in line: approving people as they join, removing one person, comments with names and replies, suggested changes.
+
+## Swiping, capitals and a calmer cursor (December 2026)
+
+Prompt: a screen recording from an iPhone. The co-writer's cursor flies around while typing; swiping dialogue to the right should make it a character; sentences should start with a capital, as an option.
+
+- **Cursor.** Where someone is arrives before what they typed there, and an unknown place was read as the start of the line. `resolve()` now says it does not know, and `drawCarets` shows the newest of the last places that has arrived. The direct link's news beats the mailbox's, which comes later but is older. The cursor slides only along a line being typed; the name shows only when that person did something.
+- **Swipe** (touch, `SWIPE` in `courius-editor.js`): action, dialogue, character from left to right; a long swipe goes two steps. The outer 24 px belong to the phone. A tip says so once.
+- **Capitals** (`prefs.capitals`, on by default, in Settings): action and dialogue. When in doubt no capital: after an ellipsis, "Mr.", `"Stop!" he yells`, or speech that goes on after a parenthetical. Deleting the capital and typing the small letter right away wins.
+- **Swallowed letter.** On an empty character line with a suggested name, browsers put the first letter inside the suggestion, and both went away. `makeWay()` clears it first. Safari picks the spot before `beforeinput`, so there the letter is put in by hand.
+
+**Not tested:** the swipe on a real iPhone. WebKitGTK has no touch, so it was tried in Chromium with real touch events only.

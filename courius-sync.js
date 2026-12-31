@@ -629,6 +629,8 @@
       if (!(text instanceof Y.Text)) return null;
       return { l: id, p: Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(text, Math.max(0, Math.min(offset, text.length)), -1)) };
     }
+    // null while the letter it hangs on is still on its way: where someone is
+    // often arrives before what they typed there.
     function resolve(a) {
       if (!a || typeof a.l !== 'string') return null;
       const m = lines.get(a.l);
@@ -636,7 +638,7 @@
       if (!(text instanceof Y.Text)) return null;
       try {
         const abs = Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(a.p), doc);
-        return { id: a.l, offset: abs && abs.type === text ? abs.index : 0 };
+        return abs && { id: a.l, offset: abs.type === text ? abs.index : 0 };
       } catch (_) { return null; }
     }
 
